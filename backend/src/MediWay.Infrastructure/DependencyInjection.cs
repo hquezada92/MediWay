@@ -1,6 +1,8 @@
+using MediWay.Infrastructure.Events;
 using MediWay.Infrastructure.Persistence;
 using MediWay.Infrastructure.Security;
 using MediWay.Infrastructure.Storage;
+using MediWay.SharedKernel.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,6 +26,9 @@ public static class DependencyInjection
         services.Configure<FileStorageOptions>(configuration.GetSection(FileStorageOptions.SectionName));
         services.AddSingleton<IFileStorage, S3FileStorage>();
         services.AddSingleton<IVirusScanner, NoOpVirusScanner>();
+
+        // Domain-event seam (default: log; Phase 6 swaps in a notifications dispatcher).
+        services.AddSingleton<IDomainEventPublisher, LoggingDomainEventPublisher>();
 
         // Singleton is safe: it reads the ambient tenant from the singleton ITenantContext
         // (which itself reads IHttpContextAccessor's AsyncLocal per request).

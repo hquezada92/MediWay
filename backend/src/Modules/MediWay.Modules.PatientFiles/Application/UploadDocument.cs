@@ -15,7 +15,8 @@ public sealed record UploadDocumentCommand(
     Guid PatientFileId,
     string FileName,
     string ContentType,
-    byte[] Content) : IRequest<Result<DocumentResponse>>;
+    byte[] Content,
+    Guid? AppointmentId = null) : IRequest<Result<DocumentResponse>>;
 
 public sealed class UploadDocumentCommandValidator : AbstractValidator<UploadDocumentCommand>
 {
@@ -100,6 +101,7 @@ public sealed class UploadDocumentCommandHandler : IRequestHandler<UploadDocumen
             StorageKey = key,
             StorageBucket = _options.Bucket,
             Sha256Hash = hash,
+            AppointmentId = request.AppointmentId,
         };
         _db.Set<Document>().Add(document);
         await _db.SaveChangesAsync(cancellationToken);

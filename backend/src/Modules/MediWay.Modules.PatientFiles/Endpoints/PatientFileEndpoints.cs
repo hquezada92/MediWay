@@ -48,19 +48,19 @@ public static class PatientFileEndpoints
         .WithSummary("Logically delete a patient file");
 
         // Documents
-        files.MapPost("/{id:guid}/documents", async (Guid id, IFormFile file, ISender sender, CancellationToken ct) =>
+        files.MapPost("/{id:guid}/documents", async (Guid id, IFormFile file, Guid? appointmentId, ISender sender, CancellationToken ct) =>
         {
             using var ms = new MemoryStream();
             await file.CopyToAsync(ms, ct);
 
-            var command = new UploadDocumentCommand(id, file.FileName, file.ContentType, ms.ToArray());
+            var command = new UploadDocumentCommand(id, file.FileName, file.ContentType, ms.ToArray(), appointmentId);
             var result = await sender.SendAsync(command, ct);
             return result.IsSuccess
                 ? Results.Created($"/api/v1/documents/{result.Value!.Id}", result.Value)
                 : result.ToHttp();
         })
         .WithName("UploadDocument")
-        .WithSummary("Upload a document (pdf/doc/docx/png/jpg) — encrypted at rest")
+        .WithSummary("Upload a document (pdf/doc/docx/png/jpg) — encrypted at rest; optionally tie to an appointment")
         .DisableAntiforgery();
 
         files.MapGet("/{id:guid}/documents", async (Guid id, int? page, int? pageSize, ISender sender, CancellationToken ct) =>
@@ -76,6 +76,11 @@ public static class PatientFileEndpoints
             (await sender.SendAsync(new GetDocumentQuery(id), ct)).ToHttp())
         .WithName("GetDocument")
         .WithSummary("Get document metadata");
+
+        documents.MapGet("/by-appointment/{appointmentId:guid}", async (Guid appointmentId, int? page, int? pageSize, ISender sender, CancellationToken ct) =>
+            (await sender.SendAsync(new ListDocumentsByAppointmentQuery(appointmentId) { Page = page ?? 1, PageSize = pageSize ?? 20 }, ct)).ToHttp())
+        .WithName("ListDocumentsByAppointment")
+        .WithSummary("List documents tied to an appointment");
 
         documents.MapGet("/{id:guid}/content", async (Guid id, ISender sender, CancellationToken ct) =>
         {

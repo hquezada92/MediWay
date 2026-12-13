@@ -8,6 +8,7 @@ using MediWay.Api.Security;
 using MediWay.Infrastructure;
 using MediWay.Infrastructure.Identity;
 using MediWay.Infrastructure.Persistence;
+using MediWay.Modules.Appointments.Endpoints;
 using MediWay.Modules.Identity.Endpoints;
 using MediWay.Modules.Identity.Services;
 using MediWay.Modules.PatientFiles.Endpoints;
@@ -143,6 +144,7 @@ app.MapAuthEndpoints();
 app.MapUserEndpoints();
 app.MapPatientEndpoints();
 app.MapPatientFileEndpoints();
+app.MapAppointmentEndpoints();
 
 app.MapGet("/", () => Results.Ok(new
 {

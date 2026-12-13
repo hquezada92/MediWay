@@ -37,5 +37,6 @@ public sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
         builder.Property(d => d.Sha256Hash).HasMaxLength(64).IsRequired();
 
         builder.HasIndex(d => new { d.TenantId, d.PatientFileId });
+        builder.HasIndex(d => new { d.TenantId, d.AppointmentId });
     }
 }

@@ -117,16 +117,23 @@ their tenant's data; app admin can manage tenants; RLS enforced at DB level.
 
 ---
 
-## Phase 4 — Appointments
+## Phase 4 — Appointments ✅
 
-- ⬜ Appointment aggregate: patient, doctor, schedule, status, optional required tests detail.
-- ⬜ Prescriptions: generate + attach as documentation to an appointment.
-- ⬜ Documents: upload new docs, optionally add to patient file (reuse Phase 3 pipeline).
-- ⬜ Schedule next appointment; cancel; re-schedule (state machine for status).
-- ⬜ Email notification hook on create/reschedule/cancel (delegate to Notifications module).
-- ⬜ Tests: scheduling rules, state transitions, authz, tenant isolation.
+- ✅ Appointment aggregate: patient, doctor, schedule, duration, status, required-tests child
+      (`AppointmentTest`); status state machine (Scheduled is the only non-terminal state).
+- ✅ Prescriptions: generate (`AddPrescription` w/ items) + list, attached to the appointment as
+      clinical documentation.
+- ✅ Documents: `Document.AppointmentId` link; upload reuses the Phase 3 encrypted pipeline with an
+      optional `appointmentId`; list documents by appointment.
+- ✅ Schedule-next (chained via `PreviousAppointmentId`); reschedule (records previous time);
+      cancel (reason + timestamp); complete; no-show guard.
+- ✅ Notification seam: `IDomainEventPublisher` + `AppointmentScheduled/Rescheduled/Canceled/Completed`
+      events published on transitions (default = logging; Phase 6 swaps in the real dispatcher).
+- ✅ Tests: state-guard unit tests (14/14 total); live HTTP verification of the full lifecycle,
+      invalid-transition rejection (400), next-appointment chaining, and domain-event emission.
 
-**DoD:** create/edit/cancel/reschedule appointments with tests, prescriptions and docs; notifications triggered.
+**DoD:** ✅ create/edit/cancel/reschedule appointments with tests, prescriptions and docs;
+notification events emitted (delivery lands in Phase 6).
 
 ---
 

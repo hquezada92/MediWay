@@ -41,4 +41,7 @@ public class Document : TenantAggregateRoot
 
     /// <summary>SHA-256 of the plaintext bytes (integrity reference).</summary>
     public string Sha256Hash { get; set; } = default!;
+
+    /// <summary>Optional link to an appointment (Phase 4); null when only tied to the patient file.</summary>
+    public Guid? AppointmentId { get; set; }
 }

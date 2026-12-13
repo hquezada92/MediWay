@@ -36,6 +36,35 @@ public sealed class ListDocumentsQueryHandler : IRequestHandler<ListDocumentsQue
     }
 }
 
+public sealed record ListDocumentsByAppointmentQuery(Guid AppointmentId)
+    : PagedQuery, IRequest<Result<PagedResult<DocumentResponse>>>;
+
+public sealed class ListDocumentsByAppointmentQueryHandler
+    : IRequestHandler<ListDocumentsByAppointmentQuery, Result<PagedResult<DocumentResponse>>>
+{
+    private readonly MediWayDbContext _db;
+
+    public ListDocumentsByAppointmentQueryHandler(MediWayDbContext db) => _db = db;
+
+    public async Task<Result<PagedResult<DocumentResponse>>> Handle(ListDocumentsByAppointmentQuery request, CancellationToken cancellationToken)
+    {
+        var query = _db.Set<Document>().AsNoTracking()
+            .Where(d => d.AppointmentId == request.AppointmentId);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var entities = await query
+            .OrderByDescending(d => d.CreatedAt)
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .ToListAsync(cancellationToken);
+
+        var items = entities.Select(d => d.ToResponse()).ToList();
+
+        return Result.Success(new PagedResult<DocumentResponse>(items, request.Page, request.PageSize, totalCount));
+    }
+}
+
 public sealed record GetDocumentQuery(Guid Id) : IRequest<Result<DocumentResponse>>;
 
 public sealed class GetDocumentQueryHandler : IRequestHandler<GetDocumentQuery, Result<DocumentResponse>>
