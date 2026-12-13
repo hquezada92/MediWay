@@ -33,10 +33,15 @@ Goal: a compiling, coherent skeleton + local dev stack + plan docs.
 - ✅ Api host: health checks, native OpenAPI + Scalar UI, JWT auth wiring, CORS
 - ✅ Global exception handler → ProblemDetails; `Result`/`Result<T>` → HTTP mapping helper
 - ✅ Solution-level `git init` + first commit; build (0/0) + tests (3/3) + API smoke test pass
-- ⬜ First EF migration once Postgres is up (`dotnet ef migrations add InitialSchema`)
-- ⬜ Enable PostgreSQL **Row-Level Security** policies (migration + `SET app.tenant_id`)
-- ⬜ CI pipeline (GitHub Actions): build + test + OpenAPI
-- ⬜ GitHub remote + push (needs your identity/repo — see README/commit notes)
+- ✅ First EF migration `InitialSchema` (Identity + `tenants` + `patients`) via local `dotnet-ef` tool;
+      `has-pending-model-changes` = clean (migrations match model)
+- ✅ `TenantConnectionInterceptor` sets `app.tenant_id` / `app.bypass_rls` per connection
+- 🚧 PostgreSQL **Row-Level Security**: `AddRowLevelSecurity` migration (ENABLE + FORCE + policy,
+      default-deny) written; SQL verified via `migrations script`. ⛔ Live apply + cross-tenant
+      runtime test pending local Docker access (user must join `docker` group / use sudo).
+- ✅ CI pipeline (GitHub Actions): build + test + migration-model check + **apply migrations to a
+      real Postgres service** (validates schema + RLS DDL)
+- ✅ GitHub remote + push (`origin/main`)
 
 **DoD:** `dotnet build` and `dotnet test` pass; `docker compose up` gives Postgres/MinIO/Mailpit;
 API runs and serves OpenAPI/Scalar; a tenant-scoped query is filtered by `TenantId`.

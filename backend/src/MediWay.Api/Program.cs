@@ -22,8 +22,10 @@ var builder = WebApplication.CreateBuilder(args);
 // Cross-cutting services
 // ---------------------------------------------------------------------------
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<ITenantContext, HttpContextTenantContext>();
-builder.Services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
+// Singleton is safe here: both read IHttpContextAccessor (AsyncLocal) on each access, so they
+// resolve the correct per-request values while allowing singleton consumers (e.g. the RLS interceptor).
+builder.Services.AddSingleton<ITenantContext, HttpContextTenantContext>();
+builder.Services.AddSingleton<ICurrentUser, HttpContextCurrentUser>();
 
 var moduleAssemblies = new ModuleAssemblies();
 builder.Services.AddSingleton<IModuleAssemblies>(moduleAssemblies);
