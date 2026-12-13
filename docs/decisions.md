@@ -71,12 +71,12 @@ Downloads via short-lived signed URLs; optional virus-scan hook; type/size allow
 **Alternatives rejected:** local encrypted filesystem (harder to scale/backup); managed cloud
 storage now (needs accounts/creds; still the intended prod target via the same abstraction).
 **Consequences:** Portable S3 API, encrypted at rest regardless of backend, clean swap to S3 in prod.
-**Update (Phase 0):** MinIO's public container images were **removed from Docker Hub** and are not
-anonymously pullable from Quay/GHCR (project rebranded to AIStor). The `minio`/`minio-init` compose
-services now sit behind the **`storage` profile** so the default dev stack (Postgres + Mailpit)
-stays green. In **Phase 3** we will settle the dev object store: either MinIO from an authenticated
-registry or an S3-compatible alternative (e.g. LocalStack) — the `IFileStorage` abstraction keeps
-this a dev-only concern; production still targets real S3.
+**Update (Phase 3):** MinIO's public images were removed from Docker Hub (rebranded AIStor; not
+anonymously pullable). Decision: dev object storage is **LocalStack** (S3-compatible, public,
+maintained), now part of the default compose stack; the `IFileStorage` abstraction keeps this a
+dev-only concern and production still targets real S3 (or authenticated MinIO) via configuration.
+Because files are encrypted at the **application layer**, downloads are served app-mediated
+(authorized endpoint streams decrypted bytes) rather than via storage presigned URLs.
 
 ## ADR-0007 — API documentation: native OpenAPI + Scalar UI
 

@@ -1,5 +1,6 @@
 using MediWay.Infrastructure.Persistence;
 using MediWay.Infrastructure.Security;
+using MediWay.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,11 @@ public static class DependencyInjection
         // Field-level (PII) encryption.
         services.Configure<SecurityOptions>(configuration.GetSection(SecurityOptions.SectionName));
         services.AddSingleton<IEncryptionService, EncryptionService>();
+
+        // Object storage (S3-compatible; dev = LocalStack) + malware-scan hook.
+        services.Configure<FileStorageOptions>(configuration.GetSection(FileStorageOptions.SectionName));
+        services.AddSingleton<IFileStorage, S3FileStorage>();
+        services.AddSingleton<IVirusScanner, NoOpVirusScanner>();
 
         // Singleton is safe: it reads the ambient tenant from the singleton ITenantContext
         // (which itself reads IHttpContextAccessor's AsyncLocal per request).

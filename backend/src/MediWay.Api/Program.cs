@@ -10,6 +10,7 @@ using MediWay.Infrastructure.Identity;
 using MediWay.Infrastructure.Persistence;
 using MediWay.Modules.Identity.Endpoints;
 using MediWay.Modules.Identity.Services;
+using MediWay.Modules.PatientFiles.Endpoints;
 using MediWay.Modules.Patients.Endpoints;
 using MediWay.Modules.Tenancy.Endpoints;
 using MediWay.SharedKernel.Common;
@@ -141,6 +142,7 @@ app.MapTenantEndpoints();
 app.MapAuthEndpoints();
 app.MapUserEndpoints();
 app.MapPatientEndpoints();
+app.MapPatientFileEndpoints();
 
 app.MapGet("/", () => Results.Ok(new
 {
@@ -155,6 +157,17 @@ app.MapGet("/", () => Results.Ok(new
 if (app.Environment.IsDevelopment())
 {
     await DbSeeder.SeedAsync(app.Services, app.Logger);
+}
+
+// Ensure the object-storage bucket exists (best effort; do not block boot if storage is down).
+try
+{
+    var storage = app.Services.GetRequiredService<MediWay.Infrastructure.Storage.IFileStorage>();
+    await storage.EnsureBucketAsync();
+}
+catch (Exception ex)
+{
+    app.Logger.LogWarning(ex, "Could not ensure object-storage bucket; document upload will fail until storage is reachable.");
 }
 
 app.Run();

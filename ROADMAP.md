@@ -25,8 +25,8 @@ Goal: a compiling, coherent skeleton + local dev stack + plan docs.
 
 - ✅ Repo layout, `.gitignore`, `.editorconfig`, `README.md`, `ROADMAP.md`
 - ✅ Architecture + decision docs (`docs/architecture.md`, `docs/decisions.md`)
-- ✅ Docker dev stack: PostgreSQL + Mailpit by default; **MinIO moved behind the `storage`
-      profile** (its public images were removed from Docker Hub) — resolve image in Phase 3.
+- ✅ Docker dev stack: PostgreSQL + Mailpit + **LocalStack** (S3-compatible dev object storage;
+      MinIO's public images were removed from Docker Hub, LocalStack community 3.x adopted in Phase 3).
 - ✅ .NET 10 solution skeleton: SharedKernel, module projects, Infrastructure, Api, tests
 - ✅ SharedKernel: custom CQRS (`ISender`/dispatcher/behaviors), `Result`, base entities,
       `ISoftDeletable`, `ITenantEntity`, `ITenantContext`
@@ -99,16 +99,21 @@ their tenant's data; app admin can manage tenants; RLS enforced at DB level.
 
 ---
 
-## Phase 3 — Patient Files & Documents
+## Phase 3 — Patient Files & Documents ✅
 
-- ⬜ PatientFile aggregate tied to a Patient; logical delete.
-- ⬜ Secure document upload pipeline: type/size checks (pdf, doc/docx, png, jpg, jpeg),
-      virus scan hook, **encrypt before store**, store in MinIO, metadata in Postgres.
-- ⬜ Download / preview with authorization; short-lived signed URLs.
-- ⬜ Tie document to patient file; optionally to an appointment (Phase 4 link).
-- ⬜ Tests: upload/download round-trip, encryption-at-rest, authz.
+- ✅ PatientFile aggregate tied to a Patient; logical delete; tenant-owned.
+- ✅ Secure document upload pipeline: type allow-list (pdf, doc, docx, png, jpg/jpeg) + size cap,
+      virus-scan hook (`IVirusScanner`, NoOp default → ClamAV later), **encrypt-before-store**
+      (AES-256-GCM), store ciphertext in S3-compatible object storage, metadata in PostgreSQL.
+- ✅ Download with authorization: app-mediated decrypt (client-side encryption means storage
+      presigned URLs would only expose ciphertext, so authorized endpoints stream plaintext).
+- ✅ Documents tied to patient file; `AppointmentId` link deferred to Phase 4.
+- ✅ Dev object storage = **LocalStack** (community 3.x; `latest` now needs a license token).
+      RLS enabled on `patient_files` + `documents`.
+- ✅ Verified live: upload → metadata → download byte-identical round-trip; cross-tenant
+      isolation (other tenant's doctor sees 0 files / 404 on doc). Encryption unit-tested.
 
-**DoD:** documents upload/download securely, encrypted at rest, tenant- and patient-scoped.
+**DoD:** ✅ documents upload/download securely, encrypted at rest, tenant- and patient-scoped.
 
 ---
 

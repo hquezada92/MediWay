@@ -4,11 +4,11 @@
 #   docker compose -f infra/docker/docker-compose.yml up -d
 #
 # Services (default):
-#   postgres : PostgreSQL 16  -> localhost:5432  (app database)
-#   mailpit  : SMTP sink + web UI -> SMTP localhost:1025, UI localhost:8025
-# Services (profile "storage"):
-#   minio    : S3-compatible object storage -> API :9000, Console :9001  (see Phase 3 note)
-#   minio-init: one-shot bucket bootstrap
+#   postgres    : PostgreSQL 16  -> localhost:5432  (app database; owner role `mediway`,
+#               : app connects as least-privilege `mediway_app` created by migrations)
+#   mailpit     : SMTP sink + web UI -> SMTP localhost:1025, UI localhost:8025
+#   localstack  : S3-compatible object storage (dev) -> localhost:4566
+#               : bucket is created by the app on startup (IFileStorage.EnsureBucket)
 
 name: mediway
 
@@ -31,47 +31,23 @@ services:
       timeout: 5s
       retries: 5
 
-  # NOTE (Phase 3): MinIO's public container images were removed from Docker Hub / are not
-  # anonymously pullable (rebranded to AIStor). Until we settle the dev object-storage image
-  # (MinIO from an authenticated registry, or an S3-compatible alternative like LocalStack),
-  # these services live behind the "storage" profile so the default stack (Postgres + Mailpit)
-  # still comes up cleanly. Enable later with: docker compose --profile storage up -d
-  minio:
-    profiles: ["storage"]
-    image: minio/minio:latest
-    container_name: mediway-minio
+  localstack:
+    # Pin to the free community line; `latest` (2026.x) now demands a license token.
+    image: localstack/localstack:3
+    container_name: mediway-localstack
     restart: unless-stopped
-    command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-mediway}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-mediway_local_pwd}
+      SERVICES: s3
+      DEBUG: 0
     ports:
-      - "${MINIO_API_PORT:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+      - "${LOCALSTACK_PORT:-4566}:4566"
     volumes:
-      - minio-data:/data
+      - localstack-data:/var/lib/localstack
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "curl", "-sf", "http://localhost:4566/_localstack/health"]
       interval: 10s
       timeout: 5s
       retries: 5
-
-  # One-shot helper to create the app bucket on first run.
-  minio-init:
-    profiles: ["storage"]
-    image: minio/mc:latest
-    container_name: mediway-minio-init
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set local http://minio:9000 ${MINIO_ROOT_USER:-mediway} ${MINIO_ROOT_PASSWORD:-mediway_local_pwd};
-      mc mb --ignore-existing local/${MINIO_BUCKET:-mediway-docs};
-      mc version enable local/${MINIO_BUCKET:-mediway-docs};
-      echo 'MinIO bucket ready';
-      "
-    restart: "no"
 
   mailpit:
     image: axllent/mailpit:latest
@@ -85,5 +61,5 @@ services:
 
 volumes:
   postgres-data:
-  minio-data:
+  localstack-data:
   mailpit-data:

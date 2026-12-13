@@ -16,17 +16,21 @@ public sealed class SecurityOptions
         && Convert.FromBase64String(FieldEncryptionKey).Length == 32;
 }
 
-/// <summary>Encrypts/decrypts sensitive string fields at rest (AES-256-GCM).</summary>
+/// <summary>Encrypts/decrypts sensitive data at rest (AES-256-GCM).</summary>
 public interface IEncryptionService
 {
     string Encrypt(string plaintext);
 
     string Decrypt(string ciphertext);
+
+    byte[] EncryptBytes(byte[] plaintext);
+
+    byte[] DecryptBytes(byte[] payload);
 }
 
 /// <summary>
-/// AES-256-GCM field encryption. Payload layout (base64): nonce(12) || ciphertext || tag(16).
-/// Authenticated encryption: tampering with ciphertext fails decryption.
+/// AES-256-GCM encryption. Byte payload layout: nonce(12) || ciphertext || tag(16).
+/// String form is the base64 of that payload. Authenticated: tampering fails decryption.
 /// </summary>
 public sealed class EncryptionService : IEncryptionService
 {
@@ -46,28 +50,30 @@ public sealed class EncryptionService : IEncryptionService
         _key = keyBytes;
     }
 
-    public string Encrypt(string plaintext)
+    public string Encrypt(string plaintext) => Convert.ToBase64String(EncryptBytes(Encoding.UTF8.GetBytes(plaintext)));
+
+    public string Decrypt(string ciphertext) => Encoding.UTF8.GetString(DecryptBytes(Convert.FromBase64String(ciphertext)));
+
+    public byte[] EncryptBytes(byte[] plaintext)
     {
-        var pt = Encoding.UTF8.GetBytes(plaintext);
         var nonce = new byte[NonceSize];
         RandomNumberGenerator.Fill(nonce);
 
-        var ct = new byte[pt.Length];
+        var ct = new byte[plaintext.Length];
         var tag = new byte[TagSize];
         using var aes = new AesGcm(_key, TagSize);
-        aes.Encrypt(nonce, pt, ct, tag);
+        aes.Encrypt(nonce, plaintext, ct, tag);
 
         var payload = new byte[NonceSize + ct.Length + TagSize];
         nonce.CopyTo(payload, 0);
         ct.CopyTo(payload, NonceSize);
         tag.CopyTo(payload, NonceSize + ct.Length);
 
-        return Convert.ToBase64String(payload);
+        return payload;
     }
 
-    public string Decrypt(string encoded)
+    public byte[] DecryptBytes(byte[] payload)
     {
-        var payload = Convert.FromBase64String(encoded);
         var nonce = payload[..NonceSize];
         var tag = payload[^TagSize..];
         var ct = payload[NonceSize..^TagSize];
@@ -76,6 +82,6 @@ public sealed class EncryptionService : IEncryptionService
         using var aes = new AesGcm(_key, TagSize);
         aes.Decrypt(nonce, ct, tag, pt);
 
-        return Encoding.UTF8.GetString(pt);
+        return pt;
     }
 }
