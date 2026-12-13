@@ -1,4 +1,5 @@
 using MediWay.Infrastructure.Persistence;
+using MediWay.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +14,10 @@ public static class DependencyInjection
     {
         var connectionString = configuration.GetConnectionString("MediWay")
             ?? throw new InvalidOperationException("Connection string 'MediWay' is not configured.");
+
+        // Field-level (PII) encryption.
+        services.Configure<SecurityOptions>(configuration.GetSection(SecurityOptions.SectionName));
+        services.AddSingleton<IEncryptionService, EncryptionService>();
 
         // Singleton is safe: it reads the ambient tenant from the singleton ITenantContext
         // (which itself reads IHttpContextAccessor's AsyncLocal per request).
@@ -29,6 +34,6 @@ public static class DependencyInjection
         return services;
     }
 
-    // NOTE: Storage (MinIO/IFileStorage), email (IEmailSender) and encryption are added in later
+    // NOTE: Storage (MinIO/IFileStorage) and email (IEmailSender) are added in later
     // phases (see ROADMAP.md Phase 3/6).
 }

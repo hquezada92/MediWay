@@ -80,16 +80,22 @@ their tenant's data; app admin can manage tenants; RLS enforced at DB level.
 
 ---
 
-## Phase 2 — Patients
+## Phase 2 — Patients ✅
 
-- ⬜ Patient aggregate (basic fields), logical delete, audit fields, tenant scoping.
-- ⬜ CQRS commands/queries: Create, Update, Delete(soft), GetById, Search (paging/sorting/filter).
-- ⬜ FluentValidation validators; hand-written DTO↔entity mapping.
-- ⬜ Minimal API endpoints under `/patients`; OpenAPI metadata; authorization.
-- ⬜ Field-level encryption for sensitive PII (value converters) — decide fields.
-- ⬜ Tests: handlers + endpoints + tenant isolation.
+- ✅ Patient aggregate (basic fields), logical delete, audit fields, tenant scoping.
+- ✅ CQRS commands/queries: Create / Update / Delete(soft) / GetById / Search (paging + name
+      search + sort by name/created).
+- ✅ FluentValidation validators; hand-written DTO↔entity mapping.
+- ✅ Minimal API endpoints `/api/v1/patients` (DoctorOrAbove) with OpenAPI metadata.
+- ✅ Field-level PII encryption: declarative `[Encrypted]` attribute → AES-256-GCM EF value
+      converter applied module-agnostically by the DbContext (Email / Phone / NationalId);
+      columns widened to `text` (migration `EncryptPatientPiiColumns`). Encrypted fields are
+      not searchable by design.
+- ✅ Tests: unit 10/10 (incl. encryption round-trip, nonce non-determinism, tamper detection);
+      live HTTP verification of create/read/search/soft-delete + ciphertext-at-rest check.
+      Automated endpoint integration tests deferred.
 
-**DoD:** full patient CRUD with validation, soft delete, paging/search, encrypted PII, tenant-safe.
+**DoD:** ✅ full patient CRUD with validation, soft delete, paging/search, encrypted PII, tenant-safe.
 
 ---
 

@@ -1,9 +1,11 @@
 using MediWay.Api.Composition;
 using MediWay.Infrastructure.Persistence;
+using MediWay.Infrastructure.Security;
 using MediWay.SharedKernel.MultiTenancy;
 using MediWay.SharedKernel.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.Extensions.Options;
 
 namespace MediWay.Api.Persistence;
 
@@ -29,8 +31,15 @@ public sealed class MediWayDbContextFactory : IDesignTimeDbContextFactory<MediWa
             options,
             new DesignTimeTenantContext(),
             new DesignTimeCurrentUser(),
-            new ModuleAssemblies());
+            new ModuleAssemblies(),
+            new EncryptionService(Options.Create(new SecurityOptions
+            {
+                // Design-time only; the converter is captured but never invoked while modelling.
+                FieldEncryptionKey = DevFieldEncryptionKey,
+            })));
     }
+
+    private const string DevFieldEncryptionKey = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 
     private sealed class DesignTimeTenantContext : ITenantContext
     {

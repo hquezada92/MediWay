@@ -13,9 +13,7 @@ public sealed class PatientConfiguration : IEntityTypeConfiguration<Patient>
 
         builder.Property(p => p.FirstName).HasMaxLength(120).IsRequired();
         builder.Property(p => p.LastName).HasMaxLength(120).IsRequired();
-        builder.Property(p => p.Email).HasMaxLength(256);
-        builder.Property(p => p.Phone).HasMaxLength(40);
-        builder.Property(p => p.NationalId).HasMaxLength(60);
+        // Encrypted PII columns are unbounded: ciphertext (base64 nonce+ct+tag) exceeds plaintext.
         builder.Property(p => p.Notes).HasMaxLength(4000);
 
         // Common access pattern: list/search patients within a tenant.

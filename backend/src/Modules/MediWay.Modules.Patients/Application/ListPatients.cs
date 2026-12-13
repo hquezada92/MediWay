@@ -7,26 +7,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MediWay.Modules.Patients.Application;
 
-public sealed record PatientResponse(
-    Guid Id,
-    string FirstName,
-    string LastName,
-    string? Email,
-    string? Phone,
-    DateOnly? DateOfBirth,
-    Guid TenantId);
-
-internal static class PatientMappings
-{
-    public static PatientResponse ToResponse(this Patient p) => new(
-        p.Id, p.FirstName, p.LastName, p.Email, p.Phone, p.DateOfBirth, p.TenantId);
-}
-
 /// <summary>
-/// Lists patients. Tenant scoping is enforced automatically by the EF global query filter
-/// (Patient is ITenantEntity) AND by PostgreSQL RLS — the handler never sees other tenants' rows.
+/// Paged patient search within the caller's tenant. Tenant scoping is enforced automatically by the
+/// EF global query filter (Patient is ITenantEntity) AND by PostgreSQL RLS. Search matches on
+/// name only — encrypted PII (email/phone/national id) is not searchable by design.
 /// </summary>
-public sealed record ListPatientsQuery : PagedQuery, IRequest<Result<PagedResult<PatientResponse>>>;
+public sealed record ListPatientsQuery : PagedQuery, IRequest<Result<PagedResult<PatientResponse>>>
+{
+    public string? SearchTerm { get; init; }
+
+    /// <summary>"name" (default) or "created".</summary>
+    public string SortBy { get; init; } = "name";
+
+    public bool Descending { get; init; }
+}
 
 public sealed class ListPatientsQueryHandler : IRequestHandler<ListPatientsQuery, Result<PagedResult<PatientResponse>>>
 {
@@ -36,12 +30,27 @@ public sealed class ListPatientsQueryHandler : IRequestHandler<ListPatientsQuery
 
     public async Task<Result<PagedResult<PatientResponse>>> Handle(ListPatientsQuery request, CancellationToken cancellationToken)
     {
-        var query = _db.Set<Patient>().AsNoTracking();
+        var query = _db.Set<Patient>().AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+        {
+            var term = request.SearchTerm.Trim();
+            query = query.Where(p => p.FirstName.Contains(term) || p.LastName.Contains(term));
+        }
 
         var totalCount = await query.CountAsync(cancellationToken);
 
-        var entities = await query
-            .OrderBy(p => p.LastName).ThenBy(p => p.FirstName)
+        var ordered = request.SortBy.ToLowerInvariant() switch
+        {
+            "created" => request.Descending
+                ? query.OrderByDescending(p => p.CreatedAt)
+                : query.OrderBy(p => p.CreatedAt),
+            _ => request.Descending
+                ? query.OrderByDescending(p => p.LastName).ThenByDescending(p => p.FirstName)
+                : query.OrderBy(p => p.LastName).ThenBy(p => p.FirstName),
+        };
+
+        var entities = await ordered
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);

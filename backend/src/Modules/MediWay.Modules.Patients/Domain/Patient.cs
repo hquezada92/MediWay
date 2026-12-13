@@ -12,15 +12,18 @@ public class Patient : TenantAggregateRoot
 
     public string LastName { get; set; } = default!;
 
-    /// <summary>Sensitive PII — candidate for field-level encryption in Phase 2.</summary>
+    /// <summary>Sensitive PII — encrypted at rest via [Encrypted] value converter.</summary>
+    [Encrypted]
     public string? Email { get; set; }
 
-    /// <summary>Sensitive PII — candidate for field-level encryption in Phase 2.</summary>
+    /// <summary>Sensitive PII — encrypted at rest via [Encrypted] value converter.</summary>
+    [Encrypted]
     public string? Phone { get; set; }
 
     public DateOnly? DateOfBirth { get; set; }
 
-    /// <summary>National identifier (e.g. DUI in El Salvador) — encrypt at rest in Phase 2.</summary>
+    /// <summary>National identifier (e.g. DUI in El Salvador) — encrypted at rest.</summary>
+    [Encrypted]
     public string? NationalId { get; set; }
 
     public string? Notes { get; set; }

@@ -1,11 +1,14 @@
 using System.Linq.Expressions;
+using System.Reflection;
 using MediWay.Infrastructure.Identity;
+using MediWay.Infrastructure.Security;
 using MediWay.SharedKernel.Common;
 using MediWay.SharedKernel.Domain;
 using MediWay.SharedKernel.MultiTenancy;
 using MediWay.SharedKernel.Security;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace MediWay.Infrastructure.Persistence;
 
@@ -19,17 +22,20 @@ public class MediWayDbContext : IdentityDbContext<ApplicationUser, ApplicationRo
     private readonly ITenantContext? _tenantContext;
     private readonly ICurrentUser? _currentUser;
     private readonly IModuleAssemblies? _moduleAssemblies;
+    private readonly IEncryptionService? _encryption;
 
     public MediWayDbContext(
         DbContextOptions<MediWayDbContext> options,
         ITenantContext tenantContext,
         ICurrentUser currentUser,
-        IModuleAssemblies moduleAssemblies)
+        IModuleAssemblies moduleAssemblies,
+        IEncryptionService encryption)
         : base(options)
     {
         _tenantContext = tenantContext;
         _currentUser = currentUser;
         _moduleAssemblies = moduleAssemblies;
+        _encryption = encryption;
     }
 
     /// <summary>Exposed so EF query filters can reference it per-request (parameterized by EF).</summary>
@@ -52,6 +58,7 @@ public class MediWayDbContext : IdentityDbContext<ApplicationUser, ApplicationRo
 
         builder.ApplyConfigurationsFromAssembly(typeof(MediWayDbContext).Assembly);
 
+        ApplyEncryptionConverters(builder);
         ApplyGlobalQueryFilters(builder);
     }
 
@@ -167,6 +174,35 @@ public class MediWayDbContext : IdentityDbContext<ApplicationUser, ApplicationRo
             {
                 var lambda = Expression.Lambda(body, parameter);
                 builder.Entity(clrType).HasQueryFilter(lambda);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Applies an AES-GCM value converter to every string property marked with
+    /// <see cref="EncryptedAttribute"/>, so PII is encrypted at rest without coupling the
+    /// DbContext to any specific module's entities.
+    /// </summary>
+    private void ApplyEncryptionConverters(ModelBuilder builder)
+    {
+        if (_encryption is null)
+        {
+            return;
+        }
+
+        var converter = new ValueConverter<string?, string?>(
+            v => v == null ? null : _encryption.Encrypt(v),
+            v => v == null ? null : _encryption.Decrypt(v));
+
+        foreach (var entityType in builder.Model.GetEntityTypes())
+        {
+            foreach (var property in entityType.GetProperties())
+            {
+                if (property.PropertyInfo?.GetCustomAttribute<EncryptedAttribute>() is not null
+                    && property.ClrType == typeof(string))
+                {
+                    property.SetValueConverter(converter);
+                }
             }
         }
     }
