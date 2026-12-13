@@ -3,10 +3,12 @@
 #   cp infra/docker/.env.example infra/docker/.env   (then adjust if needed)
 #   docker compose -f infra/docker/docker-compose.yml up -d
 #
-# Services:
+# Services (default):
 #   postgres : PostgreSQL 16  -> localhost:5432  (app database)
-#   minio    : S3-compatible object storage -> API localhost:9000, Console localhost:9001
 #   mailpit  : SMTP sink + web UI -> SMTP localhost:1025, UI localhost:8025
+# Services (profile "storage"):
+#   minio    : S3-compatible object storage -> API :9000, Console :9001  (see Phase 3 note)
+#   minio-init: one-shot bucket bootstrap
 
 name: mediway
 
@@ -29,7 +31,13 @@ services:
       timeout: 5s
       retries: 5
 
+  # NOTE (Phase 3): MinIO's public container images were removed from Docker Hub / are not
+  # anonymously pullable (rebranded to AIStor). Until we settle the dev object-storage image
+  # (MinIO from an authenticated registry, or an S3-compatible alternative like LocalStack),
+  # these services live behind the "storage" profile so the default stack (Postgres + Mailpit)
+  # still comes up cleanly. Enable later with: docker compose --profile storage up -d
   minio:
+    profiles: ["storage"]
     image: minio/minio:latest
     container_name: mediway-minio
     restart: unless-stopped
@@ -50,6 +58,7 @@ services:
 
   # One-shot helper to create the app bucket on first run.
   minio-init:
+    profiles: ["storage"]
     image: minio/mc:latest
     container_name: mediway-minio-init
     depends_on:

@@ -25,7 +25,8 @@ Goal: a compiling, coherent skeleton + local dev stack + plan docs.
 
 - ✅ Repo layout, `.gitignore`, `.editorconfig`, `README.md`, `ROADMAP.md`
 - ✅ Architecture + decision docs (`docs/architecture.md`, `docs/decisions.md`)
-- ✅ Docker dev stack: PostgreSQL, MinIO, Mailpit (`infra/docker/docker-compose.yml`)
+- ✅ Docker dev stack: PostgreSQL + Mailpit by default; **MinIO moved behind the `storage`
+      profile** (its public images were removed from Docker Hub) — resolve image in Phase 3.
 - ✅ .NET 10 solution skeleton: SharedKernel, module projects, Infrastructure, Api, tests
 - ✅ SharedKernel: custom CQRS (`ISender`/dispatcher/behaviors), `Result`, base entities,
       `ISoftDeletable`, `ITenantEntity`, `ITenantContext`
@@ -36,9 +37,11 @@ Goal: a compiling, coherent skeleton + local dev stack + plan docs.
 - ✅ First EF migration `InitialSchema` (Identity + `tenants` + `patients`) via local `dotnet-ef` tool;
       `has-pending-model-changes` = clean (migrations match model)
 - ✅ `TenantConnectionInterceptor` sets `app.tenant_id` / `app.bypass_rls` per connection
-- 🚧 PostgreSQL **Row-Level Security**: `AddRowLevelSecurity` migration (ENABLE + FORCE + policy,
-      default-deny) written; SQL verified via `migrations script`. ⛔ Live apply + cross-tenant
-      runtime test pending local Docker access (user must join `docker` group / use sudo).
+- ✅ PostgreSQL **Row-Level Security**: `AddRowLevelSecurity` (ENABLE + FORCE + default-deny
+      `tenant_isolation` policy) + `AddApplicationRoleAndGrants` (least-privilege `mediway_app`
+      role — owners/superusers bypass RLS, so the **app connects as `mediway_app`**, migrations as
+      owner). **Verified live:** tenant A sees only its rows, tenant B only its own, no-tenant =
+      0 rows (default-deny), bypass = all. Runtime connection string uses `mediway_app`.
 - ✅ CI pipeline (GitHub Actions): build + test + migration-model check + **apply migrations to a
       real Postgres service** (validates schema + RLS DDL)
 - ✅ GitHub remote + push (`origin/main`)

@@ -26,10 +26,14 @@ is honored as a separate application/folder, not a separate repo. Can split late
 **Decision:** One shared PostgreSQL database and schema. Every tenant-owned table has a `TenantId`
 column. Isolation is enforced by (a) EF Core **global query filters**, and (b) PostgreSQL
 **Row-Level Security** policies keyed on a session variable (`app.tenant_id`) as defense-in-depth.
+The **app connects as a least-privilege, non-superuser role `mediway_app`** (created by the
+`AddApplicationRoleAndGrants` migration); migrations run as the owner. This is essential: table
+owners and superusers *bypass* RLS, so connecting as the owner/superuser would silently disable it.
 **Alternatives rejected:** database-per-tenant (strongest isolation but heavy ops: migrations and
 connection management across N DBs); schema-per-tenant (middle ground, complex migrations).
 **Consequences:** Simple migrations and pooling; two layers of isolation; app-admin needs a
-controlled **tenant-bypass** path; RLS must be verified in integration tests.
+controlled **tenant-bypass** path (`app.bypass_rls`); RLS verified live (per-tenant visibility,
+default-deny, bypass) and to be re-verified in integration tests.
 
 ## ADR-0004 — Custom CQRS (no MediatR) + FluentValidation + hand-written mapping
 
@@ -67,6 +71,12 @@ Downloads via short-lived signed URLs; optional virus-scan hook; type/size allow
 **Alternatives rejected:** local encrypted filesystem (harder to scale/backup); managed cloud
 storage now (needs accounts/creds; still the intended prod target via the same abstraction).
 **Consequences:** Portable S3 API, encrypted at rest regardless of backend, clean swap to S3 in prod.
+**Update (Phase 0):** MinIO's public container images were **removed from Docker Hub** and are not
+anonymously pullable from Quay/GHCR (project rebranded to AIStor). The `minio`/`minio-init` compose
+services now sit behind the **`storage` profile** so the default dev stack (Postgres + Mailpit)
+stays green. In **Phase 3** we will settle the dev object store: either MinIO from an authenticated
+registry or an S3-compatible alternative (e.g. LocalStack) — the `IFileStorage` abstraction keeps
+this a dev-only concern; production still targets real S3.
 
 ## ADR-0007 — API documentation: native OpenAPI + Scalar UI
 
