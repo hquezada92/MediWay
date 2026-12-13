@@ -1,5 +1,5 @@
 using System.Linq.Expressions;
-using MediWay.Modules.Identity.Domain;
+using MediWay.Infrastructure.Identity;
 using MediWay.SharedKernel.Common;
 using MediWay.SharedKernel.Domain;
 using MediWay.SharedKernel.MultiTenancy;

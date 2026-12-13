@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MediWay.SharedKernel.Cqrs;
@@ -8,15 +9,25 @@ namespace MediWay.SharedKernel.Cqrs;
 /// </summary>
 public sealed class Dispatcher : ISender
 {
+    private static readonly MethodInfo SendCoreMethod =
+        typeof(Dispatcher).GetMethod(nameof(SendCore), BindingFlags.NonPublic | BindingFlags.Instance)!;
+
     private readonly IServiceProvider _provider;
 
     public Dispatcher(IServiceProvider provider) => _provider = provider;
 
-    public Task<TResponse> SendAsync<TRequest, TResponse>(TRequest request, CancellationToken cancellationToken = default)
-        where TRequest : IRequest<TResponse>
+    public Task<TResponse> SendAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        // Close the typed core over the concrete request type so handlers/behaviors resolve strongly typed.
+        var core = SendCoreMethod.MakeGenericMethod(request.GetType(), typeof(TResponse));
+        return (Task<TResponse>)core.Invoke(this, [request, cancellationToken])!;
+    }
+
+    private async Task<TResponse> SendCore<TRequest, TResponse>(TRequest request, CancellationToken cancellationToken)
+        where TRequest : IRequest<TResponse>
+    {
         var handler = _provider.GetRequiredService<IRequestHandler<TRequest, TResponse>>();
         var behaviors = _provider.GetServices<IPipelineBehavior<TRequest, TResponse>>().ToArray();
 
@@ -30,6 +41,6 @@ public sealed class Dispatcher : ISender
             pipeline = () => behavior.Handle(request, next, cancellationToken);
         }
 
-        return pipeline();
+        return await pipeline();
     }
 }

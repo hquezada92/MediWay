@@ -1,7 +1,7 @@
 using System.Reflection;
 using MediWay.Modules.Appointments;
 using MediWay.Modules.Billing;
-using MediWay.Modules.Identity.Domain;
+using MediWay.Modules.Identity;
 using MediWay.Modules.Notifications;
 using MediWay.Modules.PatientFiles;
 using MediWay.Modules.Patients.Domain;
@@ -19,7 +19,7 @@ public sealed class ModuleAssemblies : IModuleAssemblies
     public IReadOnlyList<Assembly> Assemblies { get; } =
     [
         typeof(Tenant).Assembly,
-        typeof(ApplicationUser).Assembly,
+        typeof(IdentityModule).Assembly,
         typeof(Patient).Assembly,
         typeof(PatientFilesModule).Assembly,
         typeof(AppointmentsModule).Assembly,

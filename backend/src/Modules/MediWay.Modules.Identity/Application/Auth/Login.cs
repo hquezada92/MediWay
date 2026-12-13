@@ -1,0 +1,80 @@
+using FluentValidation;
+using MediWay.Infrastructure.Identity;
+using MediWay.Infrastructure.Persistence;
+using MediWay.Modules.Identity.Domain;
+using MediWay.Modules.Identity.Services;
+using MediWay.SharedKernel.Common.Results;
+using MediWay.SharedKernel.Cqrs;
+using MediWay.SharedKernel.Security;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+
+namespace MediWay.Modules.Identity.Application.Auth;
+
+public sealed record LoginCommand(LoginRequest Request) : IRequest<Result<AuthTokensResponse>>;
+
+public sealed class LoginCommandValidator : AbstractValidator<LoginCommand>
+{
+    public LoginCommandValidator()
+    {
+        RuleFor(x => x.Request.Email).NotEmpty().EmailAddress();
+        RuleFor(x => x.Request.Password).NotEmpty();
+    }
+}
+
+public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, Result<AuthTokensResponse>>
+{
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly MediWayDbContext _db;
+    private readonly IJwtTokenGenerator _tokens;
+    private readonly JwtOptions _options;
+
+    public LoginCommandHandler(
+        UserManager<ApplicationUser> userManager,
+        MediWayDbContext db,
+        IJwtTokenGenerator tokens,
+        IOptions<JwtOptions> options)
+    {
+        _userManager = userManager;
+        _db = db;
+        _tokens = tokens;
+        _options = options.Value;
+    }
+
+    public async Task<Result<AuthTokensResponse>> Handle(LoginCommand request, CancellationToken cancellationToken)
+    {
+        var user = await _userManager.FindByEmailAsync(request.Request.Email);
+        if (user is null || !user.IsActive)
+        {
+            // Same message for unknown/inactive to avoid user enumeration.
+            return Result.Failure<AuthTokensResponse>("invalid_credentials", "Invalid email or password.");
+        }
+
+        var passwordOk = await _userManager.CheckPasswordAsync(user, request.Request.Password);
+        if (!passwordOk)
+        {
+            return Result.Failure<AuthTokensResponse>("invalid_credentials", "Invalid email or password.");
+        }
+
+        var roles = await _userManager.GetRolesAsync(user);
+        var accessToken = _tokens.GenerateAccessToken(user, roles);
+
+        var opaque = RefreshTokenFactory.CreateOpaque();
+        var refresh = new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            TenantId = user.TenantId,
+            TokenHash = RefreshTokenFactory.Hash(opaque),
+            ExpiresAt = DateTimeOffset.UtcNow.AddDays(_options.RefreshTokenDays),
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        _db.Set<RefreshToken>().Add(refresh);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(new AuthTokensResponse(
+            accessToken,
+            opaque,
+            _tokens.AccessTokenExpiry()));
+    }
+}

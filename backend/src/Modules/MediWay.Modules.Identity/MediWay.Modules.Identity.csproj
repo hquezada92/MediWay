@@ -7,11 +7,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\MediWay.SharedKernel\MediWay.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\MediWay.Infrastructure\MediWay.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
-    <PackageReference Include="Microsoft.Extensions.Identity.Stores" />
+    <PackageReference Include="Microsoft.Extensions.Identity.Core" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" />
   </ItemGroup>
 
 </Project>

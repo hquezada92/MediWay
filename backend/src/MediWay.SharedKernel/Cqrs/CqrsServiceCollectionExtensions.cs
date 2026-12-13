@@ -13,7 +13,8 @@ public static class CqrsServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddMediWayCqrs(this IServiceCollection services, IEnumerable<Assembly> assemblies)
     {
-        services.AddSingleton<ISender, Dispatcher>();
+        // Scoped so the dispatcher resolves scoped handlers/behaviors from the current request scope.
+        services.AddScoped<ISender, Dispatcher>();
 
         var assemblyList = assemblies as Assembly[] ?? assemblies.ToArray();
 

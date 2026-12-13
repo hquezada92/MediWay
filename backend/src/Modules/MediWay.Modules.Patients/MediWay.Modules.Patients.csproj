@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\MediWay.SharedKernel\MediWay.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\MediWay.Infrastructure\MediWay.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

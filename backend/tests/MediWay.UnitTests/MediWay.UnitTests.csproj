@@ -17,6 +17,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MediWay.SharedKernel\MediWay.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\src\MediWay.Infrastructure\MediWay.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\MediWay.Modules.Identity\MediWay.Modules.Identity.csproj" />
   </ItemGroup>
 
   <ItemGroup>

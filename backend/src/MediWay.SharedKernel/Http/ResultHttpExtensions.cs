@@ -1,7 +1,8 @@
 using MediWay.SharedKernel.Common.Results;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
-namespace MediWay.Api.Endpoints;
+namespace MediWay.SharedKernel.Http;
 
 /// <summary>Translates a <see cref="Result"/>/<see cref="Result{T}"/> into an HTTP response.</summary>
 public static class ResultHttpExtensions

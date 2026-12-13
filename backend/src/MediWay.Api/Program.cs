@@ -3,10 +3,15 @@ using FluentValidation;
 using MediWay.Api.Composition;
 using MediWay.Api.Diagnostics;
 using MediWay.Api.MultiTenancy;
+using MediWay.Api.Persistence;
 using MediWay.Api.Security;
 using MediWay.Infrastructure;
+using MediWay.Infrastructure.Identity;
 using MediWay.Infrastructure.Persistence;
-using MediWay.Modules.Identity.Domain;
+using MediWay.Modules.Identity.Endpoints;
+using MediWay.Modules.Identity.Services;
+using MediWay.Modules.Patients.Endpoints;
+using MediWay.Modules.Tenancy.Endpoints;
 using MediWay.SharedKernel.Common;
 using MediWay.SharedKernel.Cqrs;
 using MediWay.SharedKernel.MultiTenancy;
@@ -34,44 +39,61 @@ builder.Services.AddSingleton<IModuleAssemblies>(moduleAssemblies);
 builder.Services.AddMediWayCqrs(moduleAssemblies.Assemblies);
 builder.Services.AddValidatorsFromAssemblies(moduleAssemblies.Assemblies, includeInternalTypes: true);
 
-// Persistence (EF Core + PostgreSQL) with tenant/soft-delete global query filters.
+// Persistence (EF Core + PostgreSQL) with tenant/soft-delete global query filters + RLS interceptor.
 builder.Services.AddMediWayPersistence(builder.Configuration);
 
+// JWT configuration (shared by the token generator and the bearer handler).
+builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
+builder.Services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
+
 // ---------------------------------------------------------------------------
-// Identity + Authentication (JWT) + Authorization
+// Identity + Authentication (JWT) + Authorization policies
 // ---------------------------------------------------------------------------
 builder.Services
     .AddIdentityCore<ApplicationUser>(options =>
     {
         options.Password.RequiredLength = 8;
-        options.Password.RequireNonAlphanumeric = false; // dev-friendly; tighten in Phase 1
+        options.Password.RequireNonAlphanumeric = false; // dev-friendly; tighten later
+        options.Password.RequireDigit = true;
+        options.Password.RequireUppercase = true;
+        options.Password.RequireLowercase = true;
         options.User.RequireUniqueEmail = true;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
     })
     .AddRoles<ApplicationRole>()
     .AddEntityFrameworkStores<MediWayDbContext>()
     .AddDefaultTokenProviders();
 
-var jwtKey = builder.Configuration["Jwt:Key"];
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
-            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+            ValidIssuer = jwt.Issuer,
             ValidateAudience = true,
-            ValidAudience = builder.Configuration["Jwt:Audience"],
+            ValidAudience = jwt.Audience,
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromSeconds(30),
-            ValidateIssuerSigningKey = !string.IsNullOrWhiteSpace(jwtKey),
-            IssuerSigningKey = string.IsNullOrWhiteSpace(jwtKey)
-                ? null
-                : new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            ValidateIssuerSigningKey = jwt.IsConfigured,
+            IssuerSigningKey = jwt.IsConfigured
+                ? new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key))
+                : null,
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(MediWayPolicies.AppAdminOnly, p => p.RequireRole(MediWayRoles.AppAdmin));
+    options.AddPolicy(MediWayPolicies.TenantAdminOrAbove,
+        p => p.RequireRole(MediWayRoles.AppAdmin, MediWayRoles.TenantAdmin));
+    options.AddPolicy(MediWayPolicies.DoctorOrAbove,
+        p => p.RequireRole(MediWayRoles.AppAdmin, MediWayRoles.TenantAdmin, MediWayRoles.Doctor));
+    options.AddPolicy(MediWayPolicies.AnyAuthenticated, p => p.RequireAuthenticatedUser());
+});
 
 // ---------------------------------------------------------------------------
 // CORS, OpenAPI, health, error handling
@@ -114,14 +136,26 @@ app.MapScalarApiReference(options => options.WithTitle("MediWay API"));
 
 app.MapHealthChecks("/health");
 
+// Feature endpoints (modules)
+app.MapTenantEndpoints();
+app.MapAuthEndpoints();
+app.MapUserEndpoints();
+app.MapPatientEndpoints();
+
 app.MapGet("/", () => Results.Ok(new
 {
     name = "MediWay API",
-    status = "Phase 0 — foundations scaffold",
+    status = "Phase 1 — identity, tenancy & access",
     docs = "/scalar/v1",
     openapi = "/openapi/v1.json",
     health = "/health",
 })).ExcludeFromDescription();
+
+// Dev-only seed: roles + app admin + demo tenant with tenant admin & doctor.
+if (app.Environment.IsDevelopment())
+{
+    await DbSeeder.SeedAsync(app.Services, app.Logger);
+}
 
 app.Run();
 

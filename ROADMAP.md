@@ -19,7 +19,7 @@ Legend: ⬜ todo · 🚧 in progress · ✅ done · ⛔ blocked
 
 ---
 
-## Phase 0 — Foundations 🚧
+## Phase 0 — Foundations ✅
 
 Goal: a compiling, coherent skeleton + local dev stack + plan docs.
 
@@ -51,21 +51,31 @@ API runs and serves OpenAPI/Scalar; a tenant-scoped query is filtered by `Tenant
 
 ---
 
-## Phase 1 — Identity, Tenancy & Access
+## Phase 1 — Identity, Tenancy & Access ✅
 
 Goal: who can do what, scoped per tenant.
 
-- ⬜ **Tenancy module:** Tenant entity, app-admin-only CRUD, tenant resolution strategy
-      (JWT claim `tenant_id` → `ITenantContext`), tenant bypass for app admin.
-- ⬜ **Identity module:** `ApplicationUser`/`ApplicationRole`, ASP.NET Identity config,
-      JWT issuing (access + refresh), login/refresh/logout endpoints.
-- ⬜ Roles & claims model: AppAdmin, TenantAdmin, Doctor, Medic/Assistant (feature-scoped claims).
-- ⬜ Doctor / sub-account (helper) creation by tenant admin, with role assignment.
-- ⬜ Authorization policies per feature; password policy; lockout; email confirmation.
-- ⬜ Seed: app admin + a demo tenant with a doctor (dev only).
-- ⬜ Tests: unit (token/claims) + integration (login → authorized call → tenant isolation).
+- ✅ **Tenancy module:** Tenant CRUD (app-admin only), tenant resolution (JWT `tenant_id` →
+      `ITenantContext`), app-admin bypass.
+- ✅ **Identity module:** login / refresh (rotating, hashed refresh tokens) / logout (revocation);
+      JWT access tokens carrying `tenant_id` + role claims.
+- ✅ Roles & claims: AppAdmin / TenantAdmin / Doctor / Assistant; policies `AppAdminOnly`,
+      `TenantAdminOrAbove`, `DoctorOrAbove`, `AnyAuthenticated`; password + lockout policy.
+- ✅ Doctor / sub-account creation by admin (`CreateUser`, tenant-scoped, role assignment) + `ListUsers`.
+- ✅ Seed (dev-only, idempotent): roles, app admin, two demo tenants each with tenant admin /
+      doctor + a patient; the seed session sets `app.bypass_rls` (privileged, resets after).
+- ✅ Tenant-scoped read slice (`GET /api/v1/patients`, DoctorOrAbove) proving data isolation.
+- ✅ Tests: unit (JWT claims, paging) 7/7 pass; live HTTP verification of login → authorization →
+      cross-tenant isolation (doctor@demo sees only its patient; doctor@second only its own).
+      Automated integration tests (Testcontainers + WebApplicationFactory) deferred.
 
-**DoD:** a doctor logs in, receives a JWT with `tenant_id` + role claims, and can only reach
+**Restructure notes:** Identity persistence entities (`ApplicationUser`/`ApplicationRole`) moved to
+Infrastructure (breaks the Identity↔Infrastructure cycle; feature modules reference Infrastructure
+for the shared `DbContext`). `Result→HTTP` mapping moved to SharedKernel (ASP.NET framework ref) so
+module endpoints can use it. `ApplicationUser` deliberately does NOT implement `ITenantEntity`
+(login lookups run before a tenant is resolved).
+
+**DoD:** ✅ a doctor logs in, receives a JWT with `tenant_id` + role claims, and can only reach
 their tenant's data; app admin can manage tenants; RLS enforced at DB level.
 
 ---

@@ -23,6 +23,10 @@ public interface IPipelineBehavior<TRequest, TResponse>
 /// <summary>Entry point to dispatch requests through the behavior pipeline to their handler.</summary>
 public interface ISender
 {
-    Task<TResponse> SendAsync<TRequest, TResponse>(TRequest request, CancellationToken cancellationToken = default)
-        where TRequest : IRequest<TResponse>;
+    /// <summary>
+    /// Dispatches a request. <typeparamref name="TResponse"/> is inferred from the request's
+    /// <see cref="IRequest{TResponse}"/> implementation, so call sites stay clean:
+    /// <c>sender.SendAsync(new SomeCommand(...), ct)</c>.
+    /// </summary>
+    Task<TResponse> SendAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default);
 }
