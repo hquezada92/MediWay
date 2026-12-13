@@ -1,0 +1,119 @@
+# Architecture Decision Records (ADRs)
+
+Short, numbered records of significant decisions. Status: **Accepted** unless noted. New decisions
+get the next number; superseded ones are marked and linked.
+
+---
+
+## ADR-0001 — Target .NET 10 LTS
+
+**Context:** The guide requires .NET 10 LTS. The machine has SDK 10.0.115 installed.
+**Decision:** Target `net10.0` across all projects; pin the SDK with `global.json`
+(`10.0.100`, `rollForward: latestFeature`). Use EF Core / ASP.NET packages at `10.0.16`.
+**Consequences:** Access to latest LTS features and long support window; must keep package
+versions on the 10.x line (avoid 11.x previews).
+
+## ADR-0002 — Monorepo
+
+**Context:** Backend (.NET) and frontend (Angular) plus infra. Guide says frontend is a separate project.
+**Decision:** Single repository with top-level `backend/`, `frontend/`, `infra/`, `docs/`.
+**Consequences:** Atomic cross-stack changes, one CI, simpler coordination. "Separate project"
+is honored as a separate application/folder, not a separate repo. Can split later if needed.
+
+## ADR-0003 — Multi-tenancy: shared DB + `TenantId` + Row-Level Security
+
+**Context:** Everything is tenant-scoped; medical data demands strong isolation; must stay operable.
+**Decision:** One shared PostgreSQL database and schema. Every tenant-owned table has a `TenantId`
+column. Isolation is enforced by (a) EF Core **global query filters**, and (b) PostgreSQL
+**Row-Level Security** policies keyed on a session variable (`app.tenant_id`) as defense-in-depth.
+**Alternatives rejected:** database-per-tenant (strongest isolation but heavy ops: migrations and
+connection management across N DBs); schema-per-tenant (middle ground, complex migrations).
+**Consequences:** Simple migrations and pooling; two layers of isolation; app-admin needs a
+controlled **tenant-bypass** path; RLS must be verified in integration tests.
+
+## ADR-0004 — Custom CQRS (no MediatR) + FluentValidation + hand-written mapping
+
+**Context:** Guide asks for CQRS, response pattern, mapping and validation, prefers custom/native
+over libraries, and explicitly wants to avoid MediatR.
+**Decision:**
+- **CQRS:** implement our own `IRequest<T>` / `IRequestHandler<,>` / `ISender` dispatcher and an
+  `IPipelineBehavior<,>` chain (validation, logging, etc.). Handlers resolved via built-in DI.
+- **Validation:** **FluentValidation** (rich, testable, integrates with the behavior pipeline).
+- **Mapping:** **hand-written** mapping (explicit `ToEntity`/`ToResponse`); no AutoMapper.
+- **Response pattern:** custom `Result`/`Result<T>`.
+**Alternatives rejected:** MediatR (explicitly excluded); full-native DataAnnotations-only
+validation (weaker for complex rules); AutoMapper (hidden magic, extra dependency).
+**Consequences:** A little more code to maintain, full control and no MediatR dependency;
+FluentValidation is the one pragmatic third-party lib we accept for validation.
+
+## ADR-0005 — Identity: ASP.NET Core Identity + JWT
+
+**Context:** Need users, roles, claims; JWT bearer authorization; UI driven by roles/claims.
+**Decision:** Use **ASP.NET Core Identity** with EF Core storage (`IdentityDbContext`), customized
+`ApplicationUser` (adds `TenantId`) and `ApplicationRole`. Issue **JWT** access tokens (+ rotating
+refresh tokens) carrying `tenant_id` and role/feature claims. Authorization via policies.
+**Alternatives rejected:** external IdP (Keycloak/Duende) — powerful but extra infra and ops for a
+first deployment; can be introduced later behind our auth abstraction if SSO/2FA demands grow.
+**Consequences:** Native, full control, integrates with EF/tenant model. We implement token
+issuance/refresh and claim design ourselves.
+
+## ADR-0006 — Documents: MinIO (S3-compatible) + app-level encryption
+
+**Context:** Patient documents (pdf, word, png, jpg, jpeg) must be stored securely and encrypted at rest.
+**Decision:** Store binaries in **MinIO** (S3-compatible) run via Docker in dev; swappable to AWS S3
+in production behind an `IFileStorage` abstraction. **Encrypt files at the application layer before
+upload** (AES-GCM) and store metadata (name, type, size, tenant, patient, hash) in PostgreSQL.
+Downloads via short-lived signed URLs; optional virus-scan hook; type/size allow-list enforced.
+**Alternatives rejected:** local encrypted filesystem (harder to scale/backup); managed cloud
+storage now (needs accounts/creds; still the intended prod target via the same abstraction).
+**Consequences:** Portable S3 API, encrypted at rest regardless of backend, clean swap to S3 in prod.
+
+## ADR-0007 — API documentation: native OpenAPI + Scalar UI
+
+**Context:** Guide requires API documentation.
+**Decision:** Use **Microsoft.AspNetCore.OpenApi** to generate the document and **Scalar.AspNetCore**
+to serve a modern UI at `/scalar/v1`. Annotate endpoints with tags/summaries and auth requirements.
+**Alternatives:** Swashbuckle/Swagger UI (heavier, being de-emphasized in favor of native OpenAPI).
+**Consequences:** Minimal dependencies, first-party support, good UI. Keep endpoint metadata complete.
+
+## ADR-0008 — Central package management & build props
+
+**Context:** Many projects; consistent versions and settings reduce drift.
+**Decision:** `Directory.Packages.props` (central versions, `ManagePackageVersionsCentrally`) and
+`Directory.Build.props` (shared TFM, nullable, implicit usings, analyzers) at `backend/`.
+**Consequences:** Bump a version in one place; consistent compiler settings; csproj files stay minimal.
+
+## ADR-0009 — Local infra via Docker Compose
+
+**Context:** Need PostgreSQL, object storage, and an email sink for development.
+**Decision:** `infra/docker/docker-compose.yml` provides **PostgreSQL 16**, **MinIO**, and
+**Mailpit** (SMTP catcher + UI). Secrets/ports via `.env` (`.env.example` committed).
+**Consequences:** Reproducible local env; no local installs beyond Docker; data lives in named volumes.
+
+## ADR-0010 — Payments: provider-agnostic abstraction (provider TBD by research)
+
+**Context:** Charge patients online / send payment links; El Salvador provider landscape unknown.
+**Decision (interim):** Build an `IPaymentProvider` abstraction (charge, create payment link,
+handle webhook). Choose the concrete provider(s) after a **research task** in Phase 7
+(candidates: Wompi/Banco Agrícola, Tilopago, Kushki, Paymentez, Xomipay, Mercado Pago, Stripe
+availability in SV). **Status:** provider selection **Deferred** to Phase 7.
+**Consequences:** No lock-in; can support multiple providers; must design idempotent webhooks.
+
+## ADR-0011 — Background notifications: durable job/outbox + IHostedService
+
+**Context:** Need scheduled reminders ("appointment coming soon") and event notifications.
+**Decision:** Persist notification jobs in a durable **outbox/jobs table**; a custom `IHostedService`
+worker polls and dispatches via `IEmailSender`. No external scheduler library (per native preference).
+**Consequences:** Reliable across restarts; simple to operate; we implement retry/backoff ourselves.
+
+## ADR-0012 — Testing: xUnit + Shouldly + Testcontainers
+
+**Context:** Need unit and integration tests, including tenant isolation and RLS.
+**Decision:** **xUnit** + **Shouldly** for assertions; **Testcontainers** (real PostgreSQL) for
+integration tests; `WebApplicationFactory` for endpoint tests. Avoid FluentAssertions (v8 licensing).
+**Consequences:** Real DB behavior in tests (RLS, EF), readable assertions, CI-friendly.
+
+---
+
+_Decision log for defaults not requiring a full ADR: file-scoped namespaces; Guid keys; versioned
+routes (`/api/v1`); ProblemDetails for errors; CORS allow-list from config._

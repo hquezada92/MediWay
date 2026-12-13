@@ -1,0 +1,80 @@
+# ---- .NET ----
+bin/
+obj/
+out/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+*.dll
+*.pdb
+*.exe
+*.cache
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# NuGet
+*.nupkg
+*.snupkg
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+.nuget/
+
+# Test results
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]ogs/
+coverage*.json
+coverage*.xml
+coverage*.info
+*.trx
+*.coverage
+TestResults/
+
+# JetBrains Rider / VS Code / VS
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.vs/
+
+# ---- Node / Angular ----
+node_modules/
+dist/
+tmp/
+out-tsc/
+bazel-*
+.angular/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.local
+
+# ---- Environment / secrets ----
+.env
+.env.*
+!.env.example
+appsettings.*.Local.json
+*.pfx
+*.key
+secrets/
+
+# ---- OS ----
+.DS_Store
+Thumbs.db
+
+# ---- Docker volumes (local dev data) ----
+infra/docker/data/

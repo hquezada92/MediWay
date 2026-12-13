@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>MediWay.Api</RootNamespace>
+    <AssemblyName>MediWay.Api</AssemblyName>
+    <UserSecretsId>mediway-api-dev</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MediWay.SharedKernel\MediWay.SharedKernel.csproj" />
+    <ProjectReference Include="..\MediWay.Infrastructure\MediWay.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\MediWay.Modules.Tenancy\MediWay.Modules.Tenancy.csproj" />
+    <ProjectReference Include="..\Modules\MediWay.Modules.Identity\MediWay.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\MediWay.Modules.Patients\MediWay.Modules.Patients.csproj" />
+    <ProjectReference Include="..\Modules\MediWay.Modules.PatientFiles\MediWay.Modules.PatientFiles.csproj" />
+    <ProjectReference Include="..\Modules\MediWay.Modules.Appointments\MediWay.Modules.Appointments.csproj" />
+    <ProjectReference Include="..\Modules\MediWay.Modules.Notifications\MediWay.Modules.Notifications.csproj" />
+    <ProjectReference Include="..\Modules\MediWay.Modules.Billing\MediWay.Modules.Billing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <PackageReference Include="Scalar.AspNetCore" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+</Project>

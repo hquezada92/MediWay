@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MediWay.Api/MediWay.Api.csproj" />
+    <Project Path="src/MediWay.Infrastructure/MediWay.Infrastructure.csproj" />
+    <Project Path="src/MediWay.SharedKernel/MediWay.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/MediWay.Modules.Appointments/MediWay.Modules.Appointments.csproj" />
+    <Project Path="src/Modules/MediWay.Modules.Billing/MediWay.Modules.Billing.csproj" />
+    <Project Path="src/Modules/MediWay.Modules.Identity/MediWay.Modules.Identity.csproj" />
+    <Project Path="src/Modules/MediWay.Modules.Notifications/MediWay.Modules.Notifications.csproj" />
+    <Project Path="src/Modules/MediWay.Modules.PatientFiles/MediWay.Modules.PatientFiles.csproj" />
+    <Project Path="src/Modules/MediWay.Modules.Patients/MediWay.Modules.Patients.csproj" />
+    <Project Path="src/Modules/MediWay.Modules.Tenancy/MediWay.Modules.Tenancy.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MediWay.UnitTests/MediWay.UnitTests.csproj" />
+  </Folder>
+</Solution>

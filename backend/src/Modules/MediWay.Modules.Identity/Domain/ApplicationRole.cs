@@ -1,0 +1,17 @@
+using Microsoft.AspNetCore.Identity;
+
+namespace MediWay.Modules.Identity.Domain;
+
+/// <summary>Application role (ASP.NET Core Identity). Drives claim/role-based authorization + UI.</summary>
+public class ApplicationRole : IdentityRole<Guid>
+{
+    public ApplicationRole()
+    {
+    }
+
+    public ApplicationRole(string roleName) : base(roleName)
+    {
+    }
+
+    public string? Description { get; set; }
+}

@@ -1,0 +1,177 @@
+# MediWay — Roadmap & Progress
+
+Living document. Each phase spans one or more sessions. Check items off as they land and
+add short notes/links. Keep the **Definition of Done (DoD)** honest before moving on.
+
+Legend: ⬜ todo · 🚧 in progress · ✅ done · ⛔ blocked
+
+---
+
+## Confirmed foundations (see `docs/decisions.md`)
+
+- **Multi-tenancy:** shared PostgreSQL DB, `TenantId` on every tenant-owned table, EF global
+  query filters + PostgreSQL **Row-Level Security** (defense-in-depth).
+- **Repo:** **monorepo** (`/backend`, `/frontend`, `/infra`, `/docs`).
+- **Libraries:** **custom CQRS** dispatcher (no MediatR) + **FluentValidation** + **hand-written mapping**.
+- **Identity:** **ASP.NET Core Identity + JWT** bearer; claims/roles drive authorization + UI.
+- **Files:** **MinIO** (S3-compatible) via Docker + **app-level encryption**; metadata in Postgres.
+- **Session scope:** plan docs + scaffold repo & backend skeleton.
+
+---
+
+## Phase 0 — Foundations 🚧
+
+Goal: a compiling, coherent skeleton + local dev stack + plan docs.
+
+- ✅ Repo layout, `.gitignore`, `.editorconfig`, `README.md`, `ROADMAP.md`
+- ✅ Architecture + decision docs (`docs/architecture.md`, `docs/decisions.md`)
+- ✅ Docker dev stack: PostgreSQL, MinIO, Mailpit (`infra/docker/docker-compose.yml`)
+- ✅ .NET 10 solution skeleton: SharedKernel, module projects, Infrastructure, Api, tests
+- ✅ SharedKernel: custom CQRS (`ISender`/dispatcher/behaviors), `Result`, base entities,
+      `ISoftDeletable`, `ITenantEntity`, `ITenantContext`
+- ✅ Infrastructure: `MediWayDbContext` (Identity base) + tenant/soft-delete global query filters
+- ✅ Api host: health checks, native OpenAPI + Scalar UI, JWT auth wiring, CORS
+- ✅ Global exception handler → ProblemDetails; `Result`/`Result<T>` → HTTP mapping helper
+- ✅ Solution-level `git init` + first commit; build (0/0) + tests (3/3) + API smoke test pass
+- ⬜ First EF migration once Postgres is up (`dotnet ef migrations add InitialSchema`)
+- ⬜ Enable PostgreSQL **Row-Level Security** policies (migration + `SET app.tenant_id`)
+- ⬜ CI pipeline (GitHub Actions): build + test + OpenAPI
+- ⬜ GitHub remote + push (needs your identity/repo — see README/commit notes)
+
+**DoD:** `dotnet build` and `dotnet test` pass; `docker compose up` gives Postgres/MinIO/Mailpit;
+API runs and serves OpenAPI/Scalar; a tenant-scoped query is filtered by `TenantId`.
+
+---
+
+## Phase 1 — Identity, Tenancy & Access
+
+Goal: who can do what, scoped per tenant.
+
+- ⬜ **Tenancy module:** Tenant entity, app-admin-only CRUD, tenant resolution strategy
+      (JWT claim `tenant_id` → `ITenantContext`), tenant bypass for app admin.
+- ⬜ **Identity module:** `ApplicationUser`/`ApplicationRole`, ASP.NET Identity config,
+      JWT issuing (access + refresh), login/refresh/logout endpoints.
+- ⬜ Roles & claims model: AppAdmin, TenantAdmin, Doctor, Medic/Assistant (feature-scoped claims).
+- ⬜ Doctor / sub-account (helper) creation by tenant admin, with role assignment.
+- ⬜ Authorization policies per feature; password policy; lockout; email confirmation.
+- ⬜ Seed: app admin + a demo tenant with a doctor (dev only).
+- ⬜ Tests: unit (token/claims) + integration (login → authorized call → tenant isolation).
+
+**DoD:** a doctor logs in, receives a JWT with `tenant_id` + role claims, and can only reach
+their tenant's data; app admin can manage tenants; RLS enforced at DB level.
+
+---
+
+## Phase 2 — Patients
+
+- ⬜ Patient aggregate (basic fields), logical delete, audit fields, tenant scoping.
+- ⬜ CQRS commands/queries: Create, Update, Delete(soft), GetById, Search (paging/sorting/filter).
+- ⬜ FluentValidation validators; hand-written DTO↔entity mapping.
+- ⬜ Minimal API endpoints under `/patients`; OpenAPI metadata; authorization.
+- ⬜ Field-level encryption for sensitive PII (value converters) — decide fields.
+- ⬜ Tests: handlers + endpoints + tenant isolation.
+
+**DoD:** full patient CRUD with validation, soft delete, paging/search, encrypted PII, tenant-safe.
+
+---
+
+## Phase 3 — Patient Files & Documents
+
+- ⬜ PatientFile aggregate tied to a Patient; logical delete.
+- ⬜ Secure document upload pipeline: type/size checks (pdf, doc/docx, png, jpg, jpeg),
+      virus scan hook, **encrypt before store**, store in MinIO, metadata in Postgres.
+- ⬜ Download / preview with authorization; short-lived signed URLs.
+- ⬜ Tie document to patient file; optionally to an appointment (Phase 4 link).
+- ⬜ Tests: upload/download round-trip, encryption-at-rest, authz.
+
+**DoD:** documents upload/download securely, encrypted at rest, tenant- and patient-scoped.
+
+---
+
+## Phase 4 — Appointments
+
+- ⬜ Appointment aggregate: patient, doctor, schedule, status, optional required tests detail.
+- ⬜ Prescriptions: generate + attach as documentation to an appointment.
+- ⬜ Documents: upload new docs, optionally add to patient file (reuse Phase 3 pipeline).
+- ⬜ Schedule next appointment; cancel; re-schedule (state machine for status).
+- ⬜ Email notification hook on create/reschedule/cancel (delegate to Notifications module).
+- ⬜ Tests: scheduling rules, state transitions, authz, tenant isolation.
+
+**DoD:** create/edit/cancel/reschedule appointments with tests, prescriptions and docs; notifications triggered.
+
+---
+
+## Phase 5 — Appointment History
+
+- ⬜ Query models/views: navigate a patient's appointment history (paging, filters).
+- ⬜ Aggregate view: appointment detail + associated docs/tests preview + notifications.
+- ⬜ Read-optimized projections (avoid N+1); authorization.
+- ⬜ Tests for projections + authz.
+
+**DoD:** doctor can browse a patient's history and preview linked docs/tests/notifications from one view.
+
+---
+
+## Phase 6 — Notifications
+
+- ⬜ Notification types: Prescription, Scheduled appointment, Appointment soon, Appointment canceled, Payment.
+- ⬜ Rule engine: auto-generate notifications per appointment events; template management.
+- ⬜ Delivery: email provider abstraction (start SMTP via Mailpit; swap SendGrid/SES later).
+- ⬜ Background scheduler: reminders ("coming soon") via durable job/outbox table + `IHostedService`.
+- ⬜ Per-appointment notification history (feeds Phase 5 view).
+- ⬜ Tests: rule triggers, dedupe, delivery abstraction.
+
+**DoD:** event-driven + scheduled notifications are generated, delivered, and recorded per appointment.
+
+---
+
+## Phase 7 — Billing & Payments
+
+- ⬜ **Research El Salvador payment providers** (Wompi/Banco Agrícola, Tilopago, Kushki,
+      Paymentez, Xomipay, Mercado Pago, Stripe availability). Output: `docs/payments-el-salvador.md`.
+- ⬜ Provider-agnostic payment abstraction (charge, payment link, webhook).
+- ⬜ Generate payment + send to patient; optional association to an appointment.
+- ⬜ Payment notifications (feeds Notifications module); status webhooks; reconciliation.
+- ⬜ PCI/security review; secrets handling; idempotency.
+- ⬜ Tests with provider sandbox/mocks.
+
+**DoD:** create a payment/payment-link for a patient (optionally tied to an appointment) via at
+least one SV provider sandbox, with secure webhook handling and notifications.
+
+---
+
+## Phase 8 — Frontend (Angular) — runs in parallel from Phase 1
+
+- ⬜ Install Node LTS; scaffold Angular (latest) standalone app under `frontend/`.
+- ⬜ Core: HTTP client, JWT auth guard/interceptor, role/claim-based route + view guards.
+- ⬜ Shared UI kit, theming, tenant-aware context, error handling.
+- ⬜ Feature modules mirroring backend: Auth, Tenants(admin), Patients, Files, Appointments,
+      History, Notifications, Billing.
+- ⬜ State management (signals / store as needed); forms + validation.
+- ⬜ e2e (Playwright) + unit (Karma/Vitest) smoke.
+
+**DoD:** an authenticated user manages patients/files/appointments/history end-to-end against the API.
+
+---
+
+## Phase 9 — Hardening & Delivery
+
+- ⬜ Security review: encryption at rest/in transit, RLS verification, OWASP ASVS pass, pen-test checklist.
+- ⬜ Audit logging (who did what, per tenant), data-retention policy.
+- ⬜ Performance: query profiling, indexing, caching, pagination everywhere.
+- ⬜ Observability: structured logs, health/readiness, metrics, tracing (OpenTelemetry).
+- ⬜ Backups/DR for Postgres + MinIO; migration strategy; blue/green or rolling deploy.
+- ⬜ Coverage gates; load tests; documentation (API + runbook).
+
+**DoD:** production-ready, secure, observable, backed-up deployment with docs.
+
+---
+
+## Backlog / parking lot
+
+- Refresh-token rotation & revocation store.
+- 2FA / MFA for staff.
+- Localization (es-SV / en).
+- Reporting & analytics (per tenant).
+- Export (PDF) of patient file / appointment summary.
+- Rate limiting & abuse protection on public endpoints.
