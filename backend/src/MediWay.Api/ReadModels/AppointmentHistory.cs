@@ -1,0 +1,127 @@
+using MediWay.Infrastructure.Persistence;
+using MediWay.Modules.Appointments.Domain;
+using MediWay.Modules.PatientFiles.Domain;
+using MediWay.SharedKernel.Common.Paging;
+using Microsoft.EntityFrameworkCore;
+
+namespace MediWay.Api.ReadModels;
+
+public sealed record HistoryTestPreview(Guid Id, string TestName, bool IsCompleted);
+
+public sealed record HistoryDocumentPreview(Guid Id, string FileName, string ContentType, long SizeBytes);
+
+public sealed record HistoryPrescriptionPreview(Guid Id, string Title, int ItemCount, DateTimeOffset CreatedAt);
+
+public sealed record AppointmentHistoryItem(
+    Guid AppointmentId,
+    DateTimeOffset ScheduledAt,
+    string Status,
+    Guid DoctorId,
+    string? Reason,
+    IReadOnlyList<HistoryTestPreview> Tests,
+    IReadOnlyList<HistoryDocumentPreview> Documents);
+
+/// <summary>
+/// Aggregate history view for a single appointment: the appointment + tests + linked documents +
+/// prescriptions + (Phase 6) notifications, assembled in one place for the doctor to analyze.
+/// </summary>
+public sealed record AppointmentHistoryDetail(
+    AppointmentHistoryItem Appointment,
+    IReadOnlyList<HistoryPrescriptionPreview> Prescriptions,
+    IReadOnlyList<object> Notifications);
+
+/// <summary>
+/// Cross-module read projections for appointment history. Lives in the composition host because it
+/// spans Appointments + PatientFiles entities; uses batched/single queries to avoid N+1.
+/// Tenant scoping is enforced by the EF global query filters on each entity.
+/// </summary>
+public sealed class AppointmentHistoryService
+{
+    private readonly MediWayDbContext _db;
+
+    public AppointmentHistoryService(MediWayDbContext db) => _db = db;
+
+    public async Task<PagedResult<AppointmentHistoryItem>> GetPatientHistoryAsync(
+        Guid patientId, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var query = _db.Set<Appointment>().AsNoTracking().Where(a => a.PatientId == patientId);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var rows = await query
+            .OrderByDescending(a => a.ScheduledAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(a => new
+            {
+                a.Id,
+                a.ScheduledAt,
+                a.Status,
+                a.DoctorId,
+                a.Reason,
+                Tests = a.Tests.Select(t => new { t.Id, t.TestName, t.IsCompleted }).ToList(),
+            })
+            .ToListAsync(cancellationToken);
+
+        var ids = rows.Select(r => r.Id).ToList();
+
+        var docs = await _db.Set<Document>().AsNoTracking()
+            .Where(d => d.AppointmentId != null && ids.Contains(d.AppointmentId.Value))
+            .Select(d => new { d.Id, d.AppointmentId, d.FileName, d.ContentType, d.SizeBytes })
+            .ToListAsync(cancellationToken);
+
+        var docsByAppointment = docs
+            .GroupBy(d => d.AppointmentId!.Value)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<HistoryDocumentPreview>)g
+                .Select(x => new HistoryDocumentPreview(x.Id, x.FileName, x.ContentType, x.SizeBytes)).ToList());
+
+        var items = rows.Select(r => new AppointmentHistoryItem(
+            r.Id, r.ScheduledAt, r.Status.ToString(), r.DoctorId, r.Reason,
+            r.Tests.Select(t => new HistoryTestPreview(t.Id, t.TestName, t.IsCompleted)).ToList(),
+            docsByAppointment.TryGetValue(r.Id, out var dl) ? dl : []))
+            .ToList();
+
+        return new PagedResult<AppointmentHistoryItem>(items, page, pageSize, totalCount);
+    }
+
+    public async Task<AppointmentHistoryDetail?> GetDetailAsync(Guid appointmentId, CancellationToken cancellationToken)
+    {
+        var appt = await _db.Set<Appointment>().AsNoTracking()
+            .Where(a => a.Id == appointmentId)
+            .Select(a => new
+            {
+                a.Id,
+                a.ScheduledAt,
+                a.Status,
+                a.DoctorId,
+                a.Reason,
+                Tests = a.Tests.Select(t => new { t.Id, t.TestName, t.IsCompleted }).ToList(),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (appt is null)
+        {
+            return null;
+        }
+
+        var docs = await _db.Set<Document>().AsNoTracking()
+            .Where(d => d.AppointmentId == appointmentId)
+            .Select(d => new { d.Id, d.FileName, d.ContentType, d.SizeBytes })
+            .ToListAsync(cancellationToken);
+
+        var prescriptions = await _db.Set<Prescription>().AsNoTracking()
+            .Where(p => p.AppointmentId == appointmentId)
+            .Select(p => new { p.Id, p.Title, ItemCount = p.Items.Count, p.CreatedAt })
+            .ToListAsync(cancellationToken);
+
+        var item = new AppointmentHistoryItem(
+            appt.Id, appt.ScheduledAt, appt.Status.ToString(), appt.DoctorId, appt.Reason,
+            appt.Tests.Select(t => new HistoryTestPreview(t.Id, t.TestName, t.IsCompleted)).ToList(),
+            docs.Select(d => new HistoryDocumentPreview(d.Id, d.FileName, d.ContentType, d.SizeBytes)).ToList());
+
+        return new AppointmentHistoryDetail(
+            item,
+            prescriptions.Select(p => new HistoryPrescriptionPreview(p.Id, p.Title, p.ItemCount, p.CreatedAt)).ToList(),
+            []); // Notifications populated in Phase 6.
+    }
+}

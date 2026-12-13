@@ -2,8 +2,10 @@ using System.Text;
 using FluentValidation;
 using MediWay.Api.Composition;
 using MediWay.Api.Diagnostics;
+using MediWay.Api.Endpoints;
 using MediWay.Api.MultiTenancy;
 using MediWay.Api.Persistence;
+using MediWay.Api.ReadModels;
 using MediWay.Api.Security;
 using MediWay.Infrastructure;
 using MediWay.Infrastructure.Identity;
@@ -47,6 +49,9 @@ builder.Services.AddMediWayPersistence(builder.Configuration);
 // JWT configuration (shared by the token generator and the bearer handler).
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 builder.Services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
+
+// Cross-module read-model (appointment history) for the composition host.
+builder.Services.AddScoped<AppointmentHistoryService>();
 
 // ---------------------------------------------------------------------------
 // Identity + Authentication (JWT) + Authorization policies
@@ -145,6 +150,7 @@ app.MapUserEndpoints();
 app.MapPatientEndpoints();
 app.MapPatientFileEndpoints();
 app.MapAppointmentEndpoints();
+app.MapHistoryEndpoints();
 
 app.MapGet("/", () => Results.Ok(new
 {

@@ -137,14 +137,20 @@ notification events emitted (delivery lands in Phase 6).
 
 ---
 
-## Phase 5 — Appointment History
+## Phase 5 — Appointment History ✅
 
-- ⬜ Query models/views: navigate a patient's appointment history (paging, filters).
-- ⬜ Aggregate view: appointment detail + associated docs/tests preview + notifications.
-- ⬜ Read-optimized projections (avoid N+1); authorization.
-- ⬜ Tests for projections + authz.
+- ✅ Query views: paged patient appointment history (`GET /patients/{id}/history`) including
+      required-test status and linked document previews.
+- ✅ Aggregate view: `GET /appointments/{id}/history-detail` = appointment + tests + linked
+      documents + prescriptions + notifications slot (populated in Phase 6).
+- ✅ Read-optimized projections: single paged query + one batched documents query per page
+      (no N+1); composed in a host read-model (`AppointmentHistoryService`) because the view spans
+      Appointments + PatientFiles, keeping the modules independent.
+- ✅ Authorization DoctorOrAbove; tenant-scoped via EF global query filters.
+- ⬜ Automated projection/authz tests (live-verified via HTTP instead); integration suite deferred.
 
-**DoD:** doctor can browse a patient's history and preview linked docs/tests/notifications from one view.
+**DoD:** ✅ doctor browses a patient's history and previews linked docs/tests/prescriptions from
+one view (notifications slot ready for Phase 6).
 
 ---
 
