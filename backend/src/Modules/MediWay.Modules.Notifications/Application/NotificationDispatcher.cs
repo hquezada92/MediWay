@@ -3,6 +3,7 @@ using MediWay.Infrastructure.Persistence;
 using MediWay.Modules.Notifications.Domain;
 using MediWay.Modules.Patients.Domain;
 using MediWay.Modules.Appointments.Domain;
+using MediWay.Modules.Billing.Domain;
 using MediWay.SharedKernel.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -51,6 +52,18 @@ public sealed class NotificationEventDispatcher : IDomainEventPublisher
             case PrescriptionCreated e:
                 await EnqueueAsync(NotificationKind.Prescription, e.TenantId, e.AppointmentId, e.PatientId,
                     $"rx:{e.PrescriptionId}", null, cancellationToken);
+                break;
+            case PaymentLinkSent e:
+                await EnqueueAsync(NotificationKind.Payment, e.TenantId, null, e.PatientId,
+                    $"paylink:{e.PaymentId}", null, cancellationToken);
+                break;
+            case PaymentPaid e:
+                await EnqueueAsync(NotificationKind.Payment, e.TenantId, null, e.PatientId,
+                    $"paypaid:{e.PaymentId}", null, cancellationToken);
+                break;
+            case PaymentFailed e:
+                await EnqueueAsync(NotificationKind.Payment, e.TenantId, null, e.PatientId,
+                    $"payfailed:{e.PaymentId}", null, cancellationToken);
                 break;
         }
     }

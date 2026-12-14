@@ -21,6 +21,7 @@
     <ProjectReference Include="..\..\src\Modules\MediWay.Modules.Identity\MediWay.Modules.Identity.csproj" />
     <ProjectReference Include="..\..\src\Modules\MediWay.Modules.Appointments\MediWay.Modules.Appointments.csproj" />
     <ProjectReference Include="..\..\src\Modules\MediWay.Modules.Notifications\MediWay.Modules.Notifications.csproj" />
+    <ProjectReference Include="..\..\src\Modules\MediWay.Modules.Billing\MediWay.Modules.Billing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -12,6 +12,7 @@
     <ProjectReference Include="..\MediWay.Modules.Patients\MediWay.Modules.Patients.csproj" />
     <ProjectReference Include="..\MediWay.Modules.Appointments\MediWay.Modules.Appointments.csproj" />
     <ProjectReference Include="..\MediWay.Modules.Tenancy\MediWay.Modules.Tenancy.csproj" />
+    <ProjectReference Include="..\MediWay.Modules.Billing\MediWay.Modules.Billing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

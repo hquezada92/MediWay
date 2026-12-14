@@ -11,6 +11,8 @@ using MediWay.Infrastructure;
 using MediWay.Infrastructure.Identity;
 using MediWay.Infrastructure.Persistence;
 using MediWay.Modules.Appointments.Endpoints;
+using MediWay.Modules.Billing.Endpoints;
+using MediWay.Modules.Billing.Providers;
 using MediWay.Modules.Identity.Endpoints;
 using MediWay.Modules.Identity.Services;
 using MediWay.Modules.Notifications.Application;
@@ -59,6 +61,10 @@ builder.Services.AddScoped<AppointmentHistoryService>();
 // Phase 6: real domain-event dispatcher (persists pending notifications) + delivery worker.
 builder.Services.AddScoped<IDomainEventPublisher, NotificationEventDispatcher>();
 builder.Services.AddHostedService<NotificationWorker>();
+
+// Phase 7: payment provider (mock for dev/CI; swap to Wompi/Tilopay via Billing:Provider when onboarded).
+builder.Services.AddSingleton<MockPaymentProvider>();
+builder.Services.AddSingleton<IPaymentProvider>(sp => sp.GetRequiredService<MockPaymentProvider>());
 
 // ---------------------------------------------------------------------------
 // Identity + Authentication (JWT) + Authorization policies
@@ -159,6 +165,7 @@ app.MapPatientFileEndpoints();
 app.MapAppointmentEndpoints();
 app.MapHistoryEndpoints();
 app.MapNotificationEndpoints();
+app.MapPaymentEndpoints();
 
 app.MapGet("/", () => Results.Ok(new
 {

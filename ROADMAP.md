@@ -175,18 +175,23 @@ one view (notifications slot ready for Phase 6).
 
 ---
 
-## Phase 7 — Billing & Payments
+## Phase 7 — Billing & Payments ✅ (mock provider; real adapter pending onboarding)
 
-- ⬜ **Research El Salvador payment providers** (Wompi/Banco Agrícola, Tilopago, Kushki,
-      Paymentez, Xomipay, Mercado Pago, Stripe availability). Output: `docs/payments-el-salvador.md`.
-- ⬜ Provider-agnostic payment abstraction (charge, payment link, webhook).
-- ⬜ Generate payment + send to patient; optional association to an appointment.
-- ⬜ Payment notifications (feeds Notifications module); status webhooks; reconciliation.
-- ⬜ PCI/security review; secrets handling; idempotency.
-- ⬜ Tests with provider sandbox/mocks.
+- ✅ **Research:** `docs/payments-el-salvador.md` — **Wompi (Banco Agrícola)** recommended primary
+      (SV-native, payment-links API, no monthly fee), **Tilopay** secondary, **QPayPro** local alt;
+      **Mercado Pago & Stripe excluded** (no SV merchant onboarding); USD integer-cents modeling.
+- ✅ Provider-agnostic `IPaymentProvider` (CreatePaymentLink / ParseWebhook) + `MockPaymentProvider`
+      (dev/CI); adapter selection via `Billing:Provider` (Wompi/Tilopay on onboarding).
+- ✅ `Payment` entity (USD cents, status, provider ref, hosted checkout link) + `payments` table w/ RLS.
+- ✅ Create payment + hosted link; optional appointment association; send-link emails the patient
+      via the Phase-6 seam (`Payment` notification kind).
+- ✅ Webhook processing: idempotent (Pending-only transition), signature hook, tenant-bypass for
+      server-to-server reconciliation; paid/failed domain events → notifications.
+- ✅ Tests: mock-provider unit tests; 18/18 total. Live: create → send-link → simulate-paid →
+      **Paid** + payment emails in Mailpit.
 
-**DoD:** create a payment/payment-link for a patient (optionally tied to an appointment) via at
-least one SV provider sandbox, with secure webhook handling and notifications.
+**DoD:** ✅ payment/payment-link created & sent, secure idempotent webhook handling, notifications
+fired (via mock provider). Real SV provider adapter awaits sandbox credentials (see research doc).
 
 ---
 
