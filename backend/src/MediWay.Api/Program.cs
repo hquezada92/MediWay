@@ -13,11 +13,14 @@ using MediWay.Infrastructure.Persistence;
 using MediWay.Modules.Appointments.Endpoints;
 using MediWay.Modules.Identity.Endpoints;
 using MediWay.Modules.Identity.Services;
+using MediWay.Modules.Notifications.Application;
+using MediWay.Modules.Notifications.Endpoints;
 using MediWay.Modules.PatientFiles.Endpoints;
 using MediWay.Modules.Patients.Endpoints;
 using MediWay.Modules.Tenancy.Endpoints;
 using MediWay.SharedKernel.Common;
 using MediWay.SharedKernel.Cqrs;
+using MediWay.SharedKernel.Domain;
 using MediWay.SharedKernel.MultiTenancy;
 using MediWay.SharedKernel.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -52,6 +55,10 @@ builder.Services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
 
 // Cross-module read-model (appointment history) for the composition host.
 builder.Services.AddScoped<AppointmentHistoryService>();
+
+// Phase 6: real domain-event dispatcher (persists pending notifications) + delivery worker.
+builder.Services.AddScoped<IDomainEventPublisher, NotificationEventDispatcher>();
+builder.Services.AddHostedService<NotificationWorker>();
 
 // ---------------------------------------------------------------------------
 // Identity + Authentication (JWT) + Authorization policies
@@ -151,6 +158,7 @@ app.MapPatientEndpoints();
 app.MapPatientFileEndpoints();
 app.MapAppointmentEndpoints();
 app.MapHistoryEndpoints();
+app.MapNotificationEndpoints();
 
 app.MapGet("/", () => Results.Ok(new
 {

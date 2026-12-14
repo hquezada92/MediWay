@@ -12,6 +12,9 @@ public sealed record HistoryDocumentPreview(Guid Id, string FileName, string Con
 
 public sealed record HistoryPrescriptionPreview(Guid Id, string Title, int ItemCount, DateTimeOffset CreatedAt);
 
+public sealed record HistoryNotificationPreview(
+    Guid Id, string Kind, string Title, string Status, DateTimeOffset? SentAt, DateTimeOffset CreatedAt);
+
 public sealed record AppointmentHistoryItem(
     Guid AppointmentId,
     DateTimeOffset ScheduledAt,
@@ -28,7 +31,7 @@ public sealed record AppointmentHistoryItem(
 public sealed record AppointmentHistoryDetail(
     AppointmentHistoryItem Appointment,
     IReadOnlyList<HistoryPrescriptionPreview> Prescriptions,
-    IReadOnlyList<object> Notifications);
+    IReadOnlyList<HistoryNotificationPreview> Notifications);
 
 /// <summary>
 /// Cross-module read projections for appointment history. Lives in the composition host because it
@@ -119,9 +122,15 @@ public sealed class AppointmentHistoryService
             appt.Tests.Select(t => new HistoryTestPreview(t.Id, t.TestName, t.IsCompleted)).ToList(),
             docs.Select(d => new HistoryDocumentPreview(d.Id, d.FileName, d.ContentType, d.SizeBytes)).ToList());
 
+        var notifications = await _db.Set<MediWay.Modules.Notifications.Domain.Notification>().AsNoTracking()
+            .Where(n => n.AppointmentId == appointmentId)
+            .OrderByDescending(n => n.CreatedAt)
+            .Select(n => new { n.Id, Kind = n.Kind.ToString(), n.Title, Status = n.Status.ToString(), n.SentAt, n.CreatedAt })
+            .ToListAsync(cancellationToken);
+
         return new AppointmentHistoryDetail(
             item,
             prescriptions.Select(p => new HistoryPrescriptionPreview(p.Id, p.Title, p.ItemCount, p.CreatedAt)).ToList(),
-            []); // Notifications populated in Phase 6.
+            notifications.Select(n => new HistoryNotificationPreview(n.Id, n.Kind, n.Title, n.Status, n.SentAt, n.CreatedAt)).ToList());
     }
 }

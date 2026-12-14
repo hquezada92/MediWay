@@ -27,8 +27,13 @@ public sealed class AddPrescriptionCommandValidator : AbstractValidator<AddPresc
 public sealed class AddPrescriptionCommandHandler : IRequestHandler<AddPrescriptionCommand, Result<PrescriptionResponse>>
 {
     private readonly MediWayDbContext _db;
+    private readonly IDomainEventPublisher _events;
 
-    public AddPrescriptionCommandHandler(MediWayDbContext db) => _db = db;
+    public AddPrescriptionCommandHandler(MediWayDbContext db, IDomainEventPublisher events)
+    {
+        _db = db;
+        _events = events;
+    }
 
     public async Task<Result<PrescriptionResponse>> Handle(AddPrescriptionCommand request, CancellationToken cancellationToken)
     {
@@ -63,6 +68,10 @@ public sealed class AddPrescriptionCommandHandler : IRequestHandler<AddPrescript
 
         _db.Set<Prescription>().Add(prescription);
         await _db.SaveChangesAsync(cancellationToken);
+
+        await _events.PublishAsync(new PrescriptionCreated(
+            prescription.Id, prescription.AppointmentId, prescription.TenantId, prescription.PatientId,
+            DateTimeOffset.UtcNow), cancellationToken);
 
         return Result.Success(prescription.ToResponse());
     }

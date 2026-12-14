@@ -1,5 +1,6 @@
 using MediWay.Infrastructure.Identity;
 using MediWay.Infrastructure.Persistence;
+using MediWay.Modules.Notifications.Domain;
 using MediWay.Modules.Patients.Domain;
 using MediWay.Modules.Tenancy.Domain;
 using MediWay.SharedKernel.Security;
@@ -59,6 +60,8 @@ public static class DbSeeder
 
             await SeedTenantAsync(db, userManager, "second-clinic", "Second Clinic",
                 tenantAdminEmail: null, Doctor2Email, "Bob Second", logger);
+
+            await SeedTemplatesAsync(db, logger);
         }
         finally
         {
@@ -123,6 +126,51 @@ public static class DbSeeder
         }
 
         logger.LogInformation("Seeded/verified tenant '{Slug}' with doctor + patient", slug);
+    }
+
+    private static async Task SeedTemplatesAsync(MediWayDbContext db, ILogger logger)
+    {
+        if (await db.Set<NotificationTemplate>().AnyAsync())
+        {
+            return;
+        }
+
+        var defaults = new (NotificationKind Kind, string Subject, string Body)[]
+        {
+            (NotificationKind.AppointmentScheduled,
+                "Appointment scheduled at {tenant}",
+                "Hello {patient}, your appointment with {doctor} is scheduled for {when}. {reason}"),
+            (NotificationKind.AppointmentComingSoon,
+                "Upcoming appointment at {tenant}",
+                "Reminder: your appointment with {doctor} is coming up on {when}. {reason}"),
+            (NotificationKind.AppointmentCanceled,
+                "Appointment canceled at {tenant}",
+                "Hello {patient}, your appointment on {when} with {doctor} has been canceled. {reason}"),
+            (NotificationKind.AppointmentCompleted,
+                "Appointment completed at {tenant}",
+                "Hello {patient}, your appointment on {when} with {doctor} was completed. {reason}"),
+            (NotificationKind.Prescription,
+                "New prescription from {tenant}",
+                "Hello {patient}, a new prescription was issued for your appointment on {when}. {reason}"),
+            (NotificationKind.Payment,
+                "Payment notification from {tenant}",
+                "Hello {patient}, a payment is due for your appointment on {when}. {reason}"),
+        };
+
+        foreach (var (kind, subject, body) in defaults)
+        {
+            db.Set<NotificationTemplate>().Add(new NotificationTemplate
+            {
+                Id = Guid.NewGuid(),
+                Kind = kind,
+                SubjectTemplate = subject,
+                BodyTemplate = body,
+                IsActive = true,
+            });
+        }
+
+        await db.SaveChangesAsync();
+        logger.LogInformation("Seeded notification templates");
     }
 
     private static ApplicationUser NewUser(string email, string displayName, Guid? tenantId) => new()

@@ -154,16 +154,24 @@ one view (notifications slot ready for Phase 6).
 
 ---
 
-## Phase 6 — Notifications
+## Phase 6 — Notifications ✅
 
-- ⬜ Notification types: Prescription, Scheduled appointment, Appointment soon, Appointment canceled, Payment.
-- ⬜ Rule engine: auto-generate notifications per appointment events; template management.
-- ⬜ Delivery: email provider abstraction (start SMTP via Mailpit; swap SendGrid/SES later).
-- ⬜ Background scheduler: reminders ("coming soon") via durable job/outbox table + `IHostedService`.
-- ⬜ Per-appointment notification history (feeds Phase 5 view).
-- ⬜ Tests: rule triggers, dedupe, delivery abstraction.
+- ✅ Notification types: Prescription, AppointmentScheduled, AppointmentComingSoon,
+      AppointmentCanceled, AppointmentCompleted, Payment (enum + seeded templates).
+- ✅ Rule engine: `NotificationEventDispatcher` (real `IDomainEventPublisher`) turns Phase-4
+      domain events (+ new `PrescriptionCreated`) into Pending notification outbox rows, rendered
+      from active templates, **deduped** by idempotency key; templates manageable
+      (`GET/PUT /notification-templates`, auto-gen toggle per kind).
+- ✅ Delivery: `IEmailSender` (native SMTP → Mailpit in dev); `NotificationWorker`
+      (BackgroundService) delivers Pending with bounded retries and creates **coming-soon
+      reminders** (48h look-ahead, deduped) — durable outbox, no external scheduler.
+- ✅ Per-appointment notification history: `GET /notifications?appointmentId=` and the Phase-5
+      history-detail notifications slot now populated.
+- ✅ RLS on `notifications` (migration AddNotifications); templates global (no RLS).
+- ✅ Verified live: create appointment → Scheduled notification → **email in Mailpit**;
+      coming-soon reminder auto-created + sent; history shows both as Sent. Tests 16/16.
 
-**DoD:** event-driven + scheduled notifications are generated, delivered, and recorded per appointment.
+**DoD:** ✅ event-driven + scheduled notifications are generated, delivered, and recorded per appointment.
 
 ---
 

@@ -7,10 +7,16 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\MediWay.SharedKernel\MediWay.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\MediWay.Infrastructure\MediWay.Infrastructure.csproj" />
+    <!-- Read-only couplings: notifications consume events/data from these modules (sink, no cycles). -->
+    <ProjectReference Include="..\MediWay.Modules.Patients\MediWay.Modules.Patients.csproj" />
+    <ProjectReference Include="..\MediWay.Modules.Appointments\MediWay.Modules.Appointments.csproj" />
+    <ProjectReference Include="..\MediWay.Modules.Tenancy\MediWay.Modules.Tenancy.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
   </ItemGroup>
 
 </Project>
