@@ -203,7 +203,9 @@ fired (via mock provider). Real SV provider adapter awaits sandbox credentials (
 - ✅ Routes: `/login` + guarded `/` shell (session/roles/tenant); lazy chunks; `ng build` +
       `ng serve` verified against the backend (CORS :4200).
 - ⬜ Shared UI kit, theming, tenant-aware context, error handling.
-- ⬜ Feature modules mirroring backend: Tenants(admin), Patients, Files, Appointments,
+- ✅ Feature module: **Patients** (searchable/paged list, create/edit reactive form with
+      validation, logical delete) as the reference pattern; shared `Shell` layout with nav.
+- ⬜ Feature modules mirroring backend: Tenants(admin), Files, Appointments,
       History, Notifications, Billing.
 - ⬜ State management (signals / store as needed); forms + validation.
 - ⬜ e2e (Playwright) + unit (Karma/Vitest) smoke.
