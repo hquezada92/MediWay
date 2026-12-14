@@ -195,12 +195,15 @@ fired (via mock provider). Real SV provider adapter awaits sandbox credentials (
 
 ---
 
-## Phase 8 — Frontend (Angular) — runs in parallel from Phase 1
+## Phase 8 — Frontend (Angular) 🚧 (core shell done)
 
-- ⬜ Install Node LTS; scaffold Angular (latest) standalone app under `frontend/`.
-- ⬜ Core: HTTP client, JWT auth guard/interceptor, role/claim-based route + view guards.
+- ✅ Node LTS installed (v26.15.0, user-local); Angular **22** standalone app scaffolded in `frontend/`.
+- ✅ Core: HTTP client + JWT auth guard/interceptor with single-flight 401 refresh + retry,
+      role/claim-based route & view guards (`authGuard`, `roleGuard`), JWT → signals (roles + tenant_id).
+- ✅ Routes: `/login` + guarded `/` shell (session/roles/tenant); lazy chunks; `ng build` +
+      `ng serve` verified against the backend (CORS :4200).
 - ⬜ Shared UI kit, theming, tenant-aware context, error handling.
-- ⬜ Feature modules mirroring backend: Auth, Tenants(admin), Patients, Files, Appointments,
+- ⬜ Feature modules mirroring backend: Tenants(admin), Patients, Files, Appointments,
       History, Notifications, Billing.
 - ⬜ State management (signals / store as needed); forms + validation.
 - ⬜ e2e (Playwright) + unit (Karma/Vitest) smoke.

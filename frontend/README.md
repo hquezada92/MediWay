@@ -1,20 +1,52 @@
 # MediWay Frontend (Angular)
 
-The Angular SPA lives here. It is scaffolded in **Phase 8** of the [ROADMAP](../ROADMAP.md)
-(and incrementally alongside backend phases once the API surface exists).
+Angular **22** (standalone components + signals) single-page app for MediWay. Talks only to the
+versioned backend API (`/api/v1/...`).
 
-## Planned setup
+## Status (Phase 8 — core shell done)
 
-- Latest stable Angular, **standalone components + signals**
-- Core services: JWT auth (guard + interceptor with refresh), claim/role-based route & UI guards,
-  tenant-aware context, normalized HTTP error handling
-- Feature modules mirroring the backend: Auth, Tenants (admin), Patients, Patient Files,
-  Appointments, History, Notifications, Billing
-- Talks only to the versioned REST API (`/api/v1/...`)
+- ✅ Scaffold (standalone, lazy routes, `ng build` clean).
+- ✅ Core auth: `AuthService` (login/refresh/logout, JWT claim decoding → `user` signal with
+  roles + `tenant_id`), `authInterceptor` (Bearer attach + single-flight 401 refresh + retry),
+  `authGuard` + `roleGuard(...)`.
+- ✅ Routes: `/login` (lazy) and `/` (lazy, guarded) shell showing session/roles/tenant.
+- ✅ `environment.apiUrl` → `http://localhost:5080` (backend CORS allows `http://localhost:4200`).
 
-## Prerequisites (not yet installed on this machine)
+Feature modules (Patients, Files, Appointments, History, Notifications, Billing) are added
+incrementally on top of this shell.
 
-- Node.js LTS + npm
+## Prerequisites
 
-> When ready: `npm create angular@latest` (or `ng new`) into this folder, then wire the core
-> services above. Keep it a separate deployable from the backend.
+- Node LTS (this repo was built with Node v26.15.0). If not on your PATH:
+  ```bash
+  export PATH="$HOME/.local/node-v26.15.0-linux-x64/bin:$PATH"   # or install Node LTS via dnf/nvm
+  ```
+
+## Run (dev)
+
+```bash
+# backend (separate terminal)
+cd ../infra/docker && docker compose up -d
+cd ../../backend && dotnet run --project src/MediWay.Api
+
+# frontend
+npm install
+npx ng serve            # http://localhost:4200
+```
+
+Dev logins (seeded): `admin@mediway.local` (AppAdmin), `admin@democlinic.local` (TenantAdmin),
+`doctor@democlinic.local` / `doctor@secondclinic.local` (Doctor) — password `MediWay#Dev1`.
+
+## Build / test
+
+```bash
+npx ng build             # production bundle -> dist/mediway-web
+npx ng test              # unit (Karma) — add as features land
+```
+
+## Conventions
+
+- Standalone components; lazy-load feature routes.
+- State via signals; HTTP via `HttpClient` + `authInterceptor`.
+- Guard routes with `authGuard` / `roleGuard(...)` mirroring backend policies.
+- Keep API base URL in `src/environments/environment.ts`.
