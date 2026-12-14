@@ -37,6 +37,14 @@ export const routes: Routes = [
         path: 'appointments/:id',
         loadComponent: () => import('./features/appointments/appointment-detail').then((m) => m.AppointmentDetail),
       },
+      {
+        path: 'files',
+        loadComponent: () => import('./features/files/file-list').then((m) => m.FileList),
+      },
+      {
+        path: 'files/:id',
+        loadComponent: () => import('./features/files/file-detail').then((m) => m.FileDetail),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

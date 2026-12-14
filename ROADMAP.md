@@ -208,7 +208,9 @@ fired (via mock provider). Real SV provider adapter awaits sandbox credentials (
 - ✅ Feature module: **Appointments** (filterable list w/ status badges + complete/cancel actions,
       create form with dynamic required-tests rows, detail view with reschedule/cancel/complete/
       schedule-next + prescriptions panel).
-- ⬜ Feature modules mirroring backend: Tenants(admin), Files,
+- ✅ Feature module: **Files** (per-patient file list + create; file detail with encrypted document
+      upload (type/size validated client-side), download via app-mediated decrypt, delete).
+- ⬜ Feature modules mirroring backend: Tenants(admin),
       History, Notifications, Billing.
 - ⬜ State management (signals / store as needed); forms + validation.
 - ⬜ e2e (Playwright) + unit (Karma/Vitest) smoke.

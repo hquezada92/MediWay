@@ -82,3 +82,21 @@ export interface Prescription {
   items: PrescriptionItem[];
   createdAt: string;
 }
+
+export interface PatientFile {
+  id: string;
+  patientId: string;
+  title: string;
+  description?: string | null;
+  createdAt: string;
+}
+
+export interface DocumentMeta {
+  id: string;
+  patientFileId: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  sha256Hash: string;
+  createdAt: string;
+}

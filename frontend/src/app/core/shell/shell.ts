@@ -13,6 +13,7 @@ import { AuthService } from '../auth/auth.service';
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
         <a routerLink="/patients" routerLinkActive="active">Patients</a>
         <a routerLink="/appointments" routerLinkActive="active">Appointments</a>
+        <a routerLink="/files" routerLinkActive="active">Files</a>
       </nav>
       <span class="spacer"></span>
       <span class="who">{{ auth.user()?.name }}</span>
