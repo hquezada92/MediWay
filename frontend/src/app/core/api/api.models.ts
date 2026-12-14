@@ -28,3 +28,57 @@ export interface PatientRequest {
   nationalId?: string | null;
   notes?: string | null;
 }
+
+export interface AppointmentTest {
+  id: string;
+  testName: string;
+  notes?: string | null;
+  isCompleted: boolean;
+}
+
+export interface Appointment {
+  id: string;
+  patientId: string;
+  doctorId: string;
+  scheduledAt: string;
+  durationMinutes: number;
+  status: string;
+  reason?: string | null;
+  cancelReason?: string | null;
+  previousScheduledAt?: string | null;
+  previousAppointmentId?: string | null;
+  tests: AppointmentTest[];
+  createdAt: string;
+}
+
+export interface AppointmentTestRequest {
+  testName: string;
+  notes?: string | null;
+}
+
+export interface CreateAppointmentRequest {
+  patientId: string;
+  doctorId?: string | null;
+  scheduledAt: string;
+  durationMinutes: number;
+  reason?: string | null;
+  tests?: AppointmentTestRequest[] | null;
+}
+
+export interface PrescriptionItem {
+  id: string;
+  medication: string;
+  dosage?: string | null;
+  frequency?: string | null;
+  duration?: string | null;
+}
+
+export interface Prescription {
+  id: string;
+  appointmentId: string;
+  patientId: string;
+  title: string;
+  instructions?: string | null;
+  items: PrescriptionItem[];
+  createdAt: string;
+}

@@ -25,6 +25,18 @@ export const routes: Routes = [
         path: 'patients/:id/edit',
         loadComponent: () => import('./features/patients/patient-form').then((m) => m.PatientForm),
       },
+      {
+        path: 'appointments',
+        loadComponent: () => import('./features/appointments/appointment-list').then((m) => m.AppointmentList),
+      },
+      {
+        path: 'appointments/new',
+        loadComponent: () => import('./features/appointments/appointment-form').then((m) => m.AppointmentForm),
+      },
+      {
+        path: 'appointments/:id',
+        loadComponent: () => import('./features/appointments/appointment-detail').then((m) => m.AppointmentDetail),
+      },
     ],
   },
   { path: '**', redirectTo: '' },
