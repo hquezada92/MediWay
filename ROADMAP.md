@@ -225,7 +225,7 @@ the API (plus billing + admin); e2e smoke landed in Phase 9 (unit smoke still de
 
 ---
 
-## Phase 9 — Hardening & Delivery 🚧 (9a done: Testcontainers integration + Playwright e2e)
+## Phase 9 — Hardening & Delivery 🚧 (9a + security hardening done; audit/observability pending)
 
 - ✅ 9a: integration test harness — new `backend/tests/MediWay.IntegrationTests` project
       (xunit + Shouldly, packages centrally managed): `MediWayFactory` boots the real API host
@@ -237,6 +237,12 @@ the API (plus billing + admin); e2e smoke landed in Phase 9 (unit smoke still de
       bad-login error, doctor role gating (no Tenants/Users nav, `/tenants` blocked) with
       tenant-scoped patients list, admin nav + `/tenants`, tenant admin `/users`.
       Requires the dev stack (API on :5080, frontend dev server on :4200).
+- ✅ Security hardening (covered by integration tests): baseline response headers on every
+      response (X-Content-Type-Options: nosniff, X-Frame-Options: DENY, Referrer-Policy,
+      Permissions-Policy); opt-in rate limiting (global 100 req/min per client, enabled by
+      default outside Development via `RateLimiting:Enabled`); password policy tightened
+      (RequireNonAlphanumeric = true); `/health` = liveness (no checks), `/ready` = readiness
+      (DatabaseHealthCheck runs the DB connectivity check).
 - ⬜ Security review: encryption at rest/in transit, RLS verification, OWASP ASVS pass, pen-test checklist.
 - ⬜ Audit logging (who did what, per tenant), data-retention policy.
 - ⬜ Performance: query profiling, indexing, caching, pagination everywhere.

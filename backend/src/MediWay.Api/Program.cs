@@ -26,9 +26,12 @@ using MediWay.SharedKernel.Domain;
 using MediWay.SharedKernel.MultiTenancy;
 using MediWay.SharedKernel.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -73,7 +76,7 @@ builder.Services
     .AddIdentityCore<ApplicationUser>(options =>
     {
         options.Password.RequiredLength = 8;
-        options.Password.RequireNonAlphanumeric = false; // dev-friendly; tighten later
+        options.Password.RequireNonAlphanumeric = true;
         options.Password.RequireDigit = true;
         options.Password.RequireUppercase = true;
         options.Password.RequireLowercase = true;
@@ -128,8 +131,20 @@ builder.Services.AddCors(options =>
     });
 });
 
+// Rate limiting (opt-in: enabled by default outside Development via config "RateLimiting:Enabled").
+var enableRateLimiting = builder.Configuration.GetValue("RateLimiting:Enabled", !builder.Environment.IsDevelopment());
+if (enableRateLimiting)
+{
+    builder.Services.AddRateLimiter(options =>
+    {
+        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(_ => FixedWindowPartition());
+    });
+}
+
 builder.Services.AddOpenApi();
-builder.Services.AddHealthChecks();
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database", tags: new[] { "ready" });
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
@@ -146,6 +161,21 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+// Baseline security response headers on every response.
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+    await next();
+});
+
+if (enableRateLimiting)
+{
+    app.UseRateLimiter();
+}
+
 app.UseCors(CorsPolicy);
 app.UseAuthentication();
 app.UseAuthorization();
@@ -154,7 +184,9 @@ app.UseAuthorization();
 app.MapOpenApi();
 app.MapScalarApiReference(options => options.WithTitle("MediWay API"));
 
-app.MapHealthChecks("/health");
+// Liveness: always healthy. Readiness: include the database check (tagged "ready").
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = static _ => false });
+app.MapHealthChecks("/ready");
 
 // Feature endpoints (modules)
 app.MapTenantEndpoints();
@@ -174,6 +206,7 @@ app.MapGet("/", () => Results.Ok(new
     docs = "/scalar/v1",
     openapi = "/openapi/v1.json",
     health = "/health",
+    ready = "/ready",
 })).ExcludeFromDescription();
 
 // Dev-only seed: roles + app admin + demo tenant with tenant admin & doctor.
@@ -194,6 +227,15 @@ catch (Exception ex)
 }
 
 app.Run();
+
+/// <summary>Single global fixed-window partition: 100 requests/minute for every client.</summary>
+static RateLimitPartition<string> FixedWindowPartition() => RateLimitPartition.GetFixedWindowLimiter(
+    partitionKey: "global",
+    factory: _ => new FixedWindowRateLimiterOptions
+    {
+        PermitLimit = 100,
+        Window = TimeSpan.FromMinutes(1),
+    });
 
 /// <summary>Exposed for integration tests (WebApplicationFactory).</summary>
 public partial class Program;
