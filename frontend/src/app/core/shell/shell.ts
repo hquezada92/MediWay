@@ -14,6 +14,8 @@ import { AuthService } from '../auth/auth.service';
         <a routerLink="/patients" routerLinkActive="active">Patients</a>
         <a routerLink="/appointments" routerLinkActive="active">Appointments</a>
         <a routerLink="/files" routerLinkActive="active">Files</a>
+        <a routerLink="/history" routerLinkActive="active">History</a>
+        <a routerLink="/notifications" routerLinkActive="active">Notifications</a>
       </nav>
       <span class="spacer"></span>
       <span class="who">{{ auth.user()?.name }}</span>

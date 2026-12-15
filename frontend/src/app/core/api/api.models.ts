@@ -100,3 +100,68 @@ export interface DocumentMeta {
   sha256Hash: string;
   createdAt: string;
 }
+
+export interface HistoryTestPreview {
+  id: string;
+  testName: string;
+  isCompleted: boolean;
+}
+
+export interface HistoryDocumentPreview {
+  id: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+}
+
+export interface AppointmentHistoryItem {
+  appointmentId: string;
+  scheduledAt: string;
+  status: string;
+  doctorId: string;
+  reason?: string | null;
+  tests: HistoryTestPreview[];
+  documents: HistoryDocumentPreview[];
+}
+
+export interface HistoryPrescriptionPreview {
+  id: string;
+  title: string;
+  itemCount: number;
+  createdAt: string;
+}
+
+export interface HistoryNotificationPreview {
+  id: string;
+  kind: string;
+  title: string;
+  status: string;
+  sentAt?: string | null;
+  createdAt: string;
+}
+
+export interface AppointmentHistoryDetail {
+  appointment: AppointmentHistoryItem;
+  prescriptions: HistoryPrescriptionPreview[];
+  notifications: HistoryNotificationPreview[];
+}
+
+export interface NotificationItem {
+  id: string;
+  kind: string;
+  appointmentId?: string | null;
+  patientId?: string | null;
+  title: string;
+  body: string;
+  status: string;
+  sentAt?: string | null;
+  createdAt: string;
+}
+
+export interface NotificationTemplate {
+  id: string;
+  kind: string;
+  subjectTemplate: string;
+  bodyTemplate: string;
+  isActive: boolean;
+}

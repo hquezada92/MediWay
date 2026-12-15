@@ -45,6 +45,14 @@ export const routes: Routes = [
         path: 'files/:id',
         loadComponent: () => import('./features/files/file-detail').then((m) => m.FileDetail),
       },
+      {
+        path: 'history',
+        loadComponent: () => import('./features/history/history').then((m) => m.History),
+      },
+      {
+        path: 'notifications',
+        loadComponent: () => import('./features/notifications/notifications').then((m) => m.Notifications),
+      },
     ],
   },
   { path: '**', redirectTo: '' },
