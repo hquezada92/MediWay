@@ -225,8 +225,15 @@ the API (plus billing + admin); e2e suite deferred to Phase 9.
 
 ---
 
-## Phase 9 — Hardening & Delivery
+## Phase 9 — Hardening & Delivery 🚧 (9a done: Testcontainers integration; e2e next)
 
+- ✅ 9a: integration test harness — new `backend/tests/MediWay.IntegrationTests` project
+      (xunit + Shouldly, packages centrally managed): `MediWayFactory` boots the real API host
+      on a throwaway PostgreSQL Testcontainer (Development env, dev seed data, email + storage
+      stubbed, migrations applied to init). Tests: unauthenticated 401, role authz (Doctor →
+      403 on `/api/v1/tenants`), cross-tenant isolation (each doctor sees only own patients),
+      doctor appointment create.
+- ⬜ e2e (Playwright) smoke against the dev stack (login → shell → patients; part of 9a).
 - ⬜ Security review: encryption at rest/in transit, RLS verification, OWASP ASVS pass, pen-test checklist.
 - ⬜ Audit logging (who did what, per tenant), data-retention policy.
 - ⬜ Performance: query profiling, indexing, caching, pagination everywhere.
