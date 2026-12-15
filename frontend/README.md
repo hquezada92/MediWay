@@ -42,7 +42,15 @@ Dev logins (seeded): `admin@mediway.local` (AppAdmin), `admin@democlinic.local` 
 ```bash
 npx ng build             # production bundle -> dist/mediway-web
 npx ng test              # unit (Karma) — add as features land
+npx playwright test      # e2e smoke (needs the dev stack: API :5080, frontend dev server :4200)
 ```
+
+### e2e (Playwright)
+
+Specs live in `e2e/` (auth redirect, bad login, doctor role gating + tenant-scoped patients,
+admin nav + `/tenants`, tenant admin `/users`). The dev backend must already be running
+(API on `http://localhost:5080`); Playwright reuses an existing frontend dev server
+(`reuseExistingServer` locally) and starts one via `npm run start` otherwise.
 
 ## Conventions
 

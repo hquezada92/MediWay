@@ -218,14 +218,14 @@ fired (via mock provider). Real SV provider adapter awaits sandbox credentials (
       tenant CRUD; tenant-scoped user creation with role assignment), role-guarded routes
       (`roleGuard`) + role-conditional nav.
 - ✅ State via signals + reactive/template forms with validation across all modules.
-- ⬜ e2e (Playwright) + unit (Karma) smoke — deferred to Phase 9 hardening.
+- ⬜ unit (Karma/Vitest) smoke — deferred to Phase 9 hardening; e2e (Playwright) landed in Phase 9.
 
 **DoD:** ✅ an authenticated user manages patients/files/appointments/history end-to-end against
-the API (plus billing + admin); e2e suite deferred to Phase 9.
+the API (plus billing + admin); e2e smoke landed in Phase 9 (unit smoke still deferred).
 
 ---
 
-## Phase 9 — Hardening & Delivery 🚧 (9a done: Testcontainers integration; e2e next)
+## Phase 9 — Hardening & Delivery 🚧 (9a done: Testcontainers integration + Playwright e2e)
 
 - ✅ 9a: integration test harness — new `backend/tests/MediWay.IntegrationTests` project
       (xunit + Shouldly, packages centrally managed): `MediWayFactory` boots the real API host
@@ -233,7 +233,10 @@ the API (plus billing + admin); e2e suite deferred to Phase 9.
       stubbed, migrations applied to init). Tests: unauthenticated 401, role authz (Doctor →
       403 on `/api/v1/tenants`), cross-tenant isolation (each doctor sees only own patients),
       doctor appointment create.
-- ⬜ e2e (Playwright) smoke against the dev stack (login → shell → patients; part of 9a).
+- ✅ e2e (Playwright) smoke (`frontend/e2e`, `npx playwright test`): unauthenticated redirect,
+      bad-login error, doctor role gating (no Tenants/Users nav, `/tenants` blocked) with
+      tenant-scoped patients list, admin nav + `/tenants`, tenant admin `/users`.
+      Requires the dev stack (API on :5080, frontend dev server on :4200).
 - ⬜ Security review: encryption at rest/in transit, RLS verification, OWASP ASVS pass, pen-test checklist.
 - ⬜ Audit logging (who did what, per tenant), data-retention policy.
 - ⬜ Performance: query profiling, indexing, caching, pagination everywhere.
