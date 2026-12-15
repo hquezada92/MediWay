@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard } from './core/auth/auth.guard';
+import { authGuard, roleGuard } from './core/auth/auth.guard';
 import { Shell } from './core/shell/shell';
 
 export const routes: Routes = [
@@ -52,6 +52,20 @@ export const routes: Routes = [
       {
         path: 'notifications',
         loadComponent: () => import('./features/notifications/notifications').then((m) => m.Notifications),
+      },
+      {
+        path: 'billing',
+        loadComponent: () => import('./features/billing/billing').then((m) => m.Billing),
+      },
+      {
+        path: 'tenants',
+        canActivate: [roleGuard('AppAdmin')],
+        loadComponent: () => import('./features/admin/tenants').then((m) => m.Tenants),
+      },
+      {
+        path: 'users',
+        canActivate: [roleGuard('AppAdmin', 'TenantAdmin')],
+        loadComponent: () => import('./features/admin/users').then((m) => m.Users),
       },
     ],
   },

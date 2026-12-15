@@ -165,3 +165,36 @@ export interface NotificationTemplate {
   bodyTemplate: string;
   isActive: boolean;
 }
+
+export interface Payment {
+  id: string;
+  reference: string;
+  patientId: string;
+  appointmentId?: string | null;
+  amountCents: number;
+  currency: string;
+  status: string;
+  provider: string;
+  paymentUrl?: string | null;
+  description?: string | null;
+  paidAt?: string | null;
+  createdAt: string;
+}
+
+export interface Tenant {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  createdAt: string;
+  updatedAt?: string | null;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  displayName?: string | null;
+  tenantId?: string | null;
+  roles: string[];
+  isActive: boolean;
+}

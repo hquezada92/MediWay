@@ -195,7 +195,7 @@ fired (via mock provider). Real SV provider adapter awaits sandbox credentials (
 
 ---
 
-## Phase 8 — Frontend (Angular) 🚧 (core shell done)
+## Phase 8 — Frontend (Angular) ✅ (feature modules complete; e2e deferred to Phase 9)
 
 - ✅ Node LTS installed (v26.15.0, user-local); Angular **22** standalone app scaffolded in `frontend/`.
 - ✅ Core: HTTP client + JWT auth guard/interceptor with single-flight 401 refresh + retry,
@@ -213,11 +213,15 @@ fired (via mock provider). Real SV provider adapter awaits sandbox credentials (
 - ✅ Feature modules: **History** (patient select → appointment timeline → aggregate detail with
       tests/documents/prescriptions/notifications + document download) and **Notifications**
       (paged history with status badges + AppAdmin template editor with placeholders/auto-gen toggle).
-- ⬜ Feature modules mirroring backend: Tenants(admin), Billing.
-- ⬜ State management (signals / store as needed); forms + validation.
-- ⬜ e2e (Playwright) + unit (Karma/Vitest) smoke.
+- ✅ Feature modules: **Billing** (payments list w/ status badges, create with optional appointment
+      link + USD→cents, send-link, open hosted checkout) and **Tenants/Users admin** (app-admin
+      tenant CRUD; tenant-scoped user creation with role assignment), role-guarded routes
+      (`roleGuard`) + role-conditional nav.
+- ✅ State via signals + reactive/template forms with validation across all modules.
+- ⬜ e2e (Playwright) + unit (Karma) smoke — deferred to Phase 9 hardening.
 
-**DoD:** an authenticated user manages patients/files/appointments/history end-to-end against the API.
+**DoD:** ✅ an authenticated user manages patients/files/appointments/history end-to-end against
+the API (plus billing + admin); e2e suite deferred to Phase 9.
 
 ---
 

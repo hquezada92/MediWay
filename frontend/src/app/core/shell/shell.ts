@@ -16,6 +16,13 @@ import { AuthService } from '../auth/auth.service';
         <a routerLink="/files" routerLinkActive="active">Files</a>
         <a routerLink="/history" routerLinkActive="active">History</a>
         <a routerLink="/notifications" routerLinkActive="active">Notifications</a>
+        <a routerLink="/billing" routerLinkActive="active">Billing</a>
+        @if (auth.hasRole('AppAdmin')) {
+          <a routerLink="/tenants" routerLinkActive="active">Tenants</a>
+        }
+        @if (auth.hasRole('AppAdmin', 'TenantAdmin')) {
+          <a routerLink="/users" routerLinkActive="active">Users</a>
+        }
       </nav>
       <span class="spacer"></span>
       <span class="who">{{ auth.user()?.name }}</span>
