@@ -229,7 +229,7 @@ app.MapAuditLogEndpoints();
 app.MapGet("/", () => Results.Ok(new
 {
     name = "MediWay API",
-    status = "Phase 1 — identity, tenancy & access",
+    status = "Ready",
     docs = "/scalar/v1",
     openapi = "/openapi/v1.json",
     health = "/health",

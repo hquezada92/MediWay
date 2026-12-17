@@ -3,17 +3,18 @@
 Angular **22** (standalone components + signals) single-page app for MediWay. Talks only to the
 versioned backend API (`/api/v1/...`).
 
-## Status (Phase 8 — core shell done)
+## Status (Phase 8 & 9 — complete)
 
-- ✅ Scaffold (standalone, lazy routes, `ng build` clean).
+- ✅ Scaffold (standalone, lazy routes, production `ng build` clean, Nginx container in `Dockerfile`).
 - ✅ Core auth: `AuthService` (login/refresh/logout, JWT claim decoding → `user` signal with
-  roles + `tenant_id`), `authInterceptor` (Bearer attach + single-flight 401 refresh + retry),
+  roles + `tenant_id`), `authInterceptor` (Bearer attach + 401 refresh + retry),
   `authGuard` + `roleGuard(...)`.
-- ✅ Routes: `/login` (lazy) and `/` (lazy, guarded) shell showing session/roles/tenant.
+- ✅ Feature modules: **Patients**, **Appointments** (with required tests + prescriptions),
+  **Files** (encrypted document upload/download), **History** (patient timeline + aggregate detail),
+  **Notifications** (history + AppAdmin template editor), **Billing** (payments + hosted links),
+  and **Tenants / Users admin**.
+- ✅ Tests: Vitest unit smoke (`npx ng test --watch=false`) and Playwright E2E smoke (`npx playwright test`).
 - ✅ `environment.apiUrl` → `http://localhost:5080` (backend CORS allows `http://localhost:4200`).
-
-Feature modules (Patients, Files, Appointments, History, Notifications, Billing) are added
-incrementally on top of this shell.
 
 ## Prerequisites
 
@@ -40,9 +41,9 @@ Dev logins (seeded): `admin@mediway.local` (AppAdmin), `admin@democlinic.local` 
 ## Build / test
 
 ```bash
-npx ng build             # production bundle -> dist/mediway-web
-npx ng test              # unit (Karma) — add as features land
-npx playwright test      # e2e smoke (needs the dev stack: API :5080, frontend dev server :4200)
+npx ng build --configuration production   # production bundle -> dist/mediway-web/browser
+npx ng test --watch=false                 # unit tests (Vitest)
+npx playwright test                       # e2e smoke (needs the dev stack: API :5080, frontend :4200)
 ```
 
 ### e2e (Playwright)

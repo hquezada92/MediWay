@@ -7,7 +7,10 @@ isolation are first-class concerns**.
 
 > Source of truth for scope: [`MediWayDevGuide.md`](./MediWayDevGuide.md)
 > Plan & progress: [`ROADMAP.md`](./ROADMAP.md)
+> Operations & API runbook: [`docs/runbook.md`](./docs/runbook.md)
 > Design: [`docs/architecture.md`](./docs/architecture.md) · Decisions: [`docs/decisions.md`](./docs/decisions.md)
+> Security & DR: [`docs/security-review.md`](./docs/security-review.md) · [`docs/data-retention.md`](./docs/data-retention.md) · [`docs/deployment-and-dr.md`](./docs/deployment-and-dr.md)
+> Observability & Performance: [`docs/observability.md`](./docs/observability.md) · [`docs/performance.md`](./docs/performance.md)
 
 ---
 
@@ -19,10 +22,11 @@ isolation are first-class concerns**.
 | Data | EF Core 10 + PostgreSQL (shared DB, `TenantId` + Row-Level Security) |
 | Auth | ASP.NET Core Identity + JWT bearer, claims/roles |
 | Patterns | Custom CQRS dispatcher (no MediatR), Result/Response pattern, FluentValidation, hand-written mapping |
-| Files | MinIO (S3-compatible) + app-level encryption |
-| Docs | Native OpenAPI + Scalar UI |
-| Frontend | Angular (latest stable, standalone + signals) — separate app under `frontend/` |
-| Ops | Docker Compose dev stack, GitHub Actions CI |
+| Files | S3-compatible object storage (LocalStack in dev, S3/MinIO in prod) + AES-256-GCM app-level encryption |
+| Observability | Native `ActivitySource`/`Meter` + OpenTelemetry (OTLP/Console) + structured JSON logs + `X-Correlation-ID` |
+| Docs | Native OpenAPI + Scalar UI (Development / opt-in) |
+| Frontend | Angular 22 (standalone + signals, Vitest + Playwright) — separate app under `frontend/` |
+| Ops | Dockerfiles, Docker Compose (dev + prod reference), backup/DR scripts, GitHub Actions CI + coverage gate |
 
 ## Repository layout (monorepo)
 
@@ -49,20 +53,26 @@ MediWay/
 - Docker + Docker Compose (for PostgreSQL / MinIO / Mailpit)
 - Node.js LTS + npm (only when working on the Angular frontend)
 
-## Getting started (backend)
+## Getting started (local dev)
 
 ```bash
-# 1. Start the local infrastructure (Postgres, MinIO, Mailpit)
+# 1. Start local infrastructure (Postgres, LocalStack S3, Mailpit)
 cp infra/docker/.env.example infra/docker/.env
 docker compose -f infra/docker/docker-compose.yml up -d
 
-# 2. Restore & build
-dotnet build backend/MediWay.sln
+# 2. Apply EF Core migrations (as DB owner)
+MEDIWAY_DB="Host=localhost;Port=5432;Database=mediway;Username=mediway;Password=mediway_local_pwd" \
+  ./infra/scripts/deploy-migrate.sh
 
-# 3. Run the API (OpenAPI/Scalar UI at /scalar/v1)
+# 3. Build, test & run the API (OpenAPI/Scalar UI at /scalar/v1 in Development)
+dotnet build backend/MediWay.slnx
+dotnet test backend/MediWay.slnx
 dotnet run --project backend/src/MediWay.Api
+
+# 4. Run the Angular frontend (separate terminal -> http://localhost:4200)
+cd frontend && npm ci && npx ng serve
 ```
 
 ## Status
 
-🚧 **Phase 0 — Foundations** (scaffolding). See [`ROADMAP.md`](./ROADMAP.md) for the full plan.
+✅ **Phases 0–9 complete** (core features, Angular SPA, audit logging, observability, security review, performance/indexing, backups/DR, coverage gates & runbook). See [`ROADMAP.md`](./ROADMAP.md) for the full breakdown and backlog.

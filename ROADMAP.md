@@ -218,14 +218,14 @@ fired (via mock provider). Real SV provider adapter awaits sandbox credentials (
       tenant CRUD; tenant-scoped user creation with role assignment), role-guarded routes
       (`roleGuard`) + role-conditional nav.
 - ✅ State via signals + reactive/template forms with validation across all modules.
-- ⬜ unit (Karma/Vitest) smoke — deferred to Phase 9 hardening; e2e (Playwright) landed in Phase 9.
+- ✅ unit (Vitest) smoke (`app.spec.ts`, `auth.service.spec.ts`) & e2e (Playwright) smoke landed in Phase 9.
 
 **DoD:** ✅ an authenticated user manages patients/files/appointments/history end-to-end against
-the API (plus billing + admin); e2e smoke landed in Phase 9 (unit smoke still deferred).
+the API (plus billing + admin); unit and e2e smoke tests passing.
 
 ---
 
-## Phase 9 — Hardening & Delivery 🚧 (only coverage gates, load tests & final runbook/docs remaining)
+## Phase 9 — Hardening & Delivery ✅
 
 - ✅ 9a: integration test harness — new `backend/tests/MediWay.IntegrationTests` project
       (xunit + Shouldly, packages centrally managed): `MediWayFactory` boots the real API host
@@ -290,9 +290,14 @@ the API (plus billing + admin); e2e smoke landed in Phase 9 (unit smoke still de
       with checksum + post-restore 10-table RLS verification, `backup-storage.sh`,
       `deploy-migrate.sh` with `--script-only` idempotent SQL generation). Verified live via
       end-to-end throwaway Postgres migrate → backup → checksum → restore → RLS drill.
-- ⬜ Coverage gates; load tests; documentation (API + runbook).
+- ✅ Coverage gates; load tests; documentation (API + runbook):
+      merged Cobertura coverage gate (`infra/scripts/check-coverage.py`, CI threshold ≥ 55% lines
+      excluding generated `Migrations/`, currently ~60%) + frontend CI job (Vitest unit smoke +
+      production build) in `.github/workflows/ci.yml`; load-test suite (`infra/loadtest/smoke.k6.js`
+      + zero-dependency `infra/scripts/load-smoke.sh`); API catalog & incident runbook in
+      `docs/runbook.md`; root `README.md` and `frontend/README.md` brought current.
 
-**DoD:** production-ready, secure, observable, backed-up deployment with docs.
+**DoD:** ✅ production-ready, secure, observable, backed-up deployment with CI gates and docs.
 
 ---
 
