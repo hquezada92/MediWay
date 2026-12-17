@@ -12,7 +12,9 @@ namespace MediWay.Modules.Billing.Endpoints;
 /// <summary>Billing: create/send payments, provider webhooks, dev mock simulation.</summary>
 public static class PaymentEndpoints
 {
-    public static IEndpointRouteBuilder MapPaymentEndpoints(this IEndpointRouteBuilder app)
+    public static IEndpointRouteBuilder MapPaymentEndpoints(
+        this IEndpointRouteBuilder app,
+        bool includeDevMockEndpoints = false)
     {
         var group = app.MapGroup("/api/v1/billing/payments")
             .RequireAuthorization(MediWayPolicies.AnyAuthenticated)
@@ -55,18 +57,21 @@ public static class PaymentEndpoints
         .WithTags("Billing")
         .AllowAnonymous();
 
-        // Dev/CI only: simulate the mock provider confirming a payment (drives the webhook path).
-        app.MapPost("/api/v1/billing/mock/simulate-paid/{providerPaymentId}",
-            async (string providerPaymentId, MockPaymentProvider mock, ISender sender, CancellationToken ct) =>
-            {
-                mock.MarkPaid(providerPaymentId);
-                return (await sender.SendAsync(
-                    new ProcessPaymentWebhookCommand("mock", providerPaymentId, null), ct)).ToHttp();
-            })
-        .WithName("MockSimulatePaid")
-        .WithTags("Billing")
-        .WithSummary("DEV/CI: mark a mock payment paid and process its webhook")
-        .AllowAnonymous();
+        // Dev/CI only: simulate the mock provider confirming a payment (never mapped outside Development).
+        if (includeDevMockEndpoints)
+        {
+            app.MapPost("/api/v1/billing/mock/simulate-paid/{providerPaymentId}",
+                async (string providerPaymentId, MockPaymentProvider mock, ISender sender, CancellationToken ct) =>
+                {
+                    mock.MarkPaid(providerPaymentId);
+                    return (await sender.SendAsync(
+                        new ProcessPaymentWebhookCommand("mock", providerPaymentId, null), ct)).ToHttp();
+                })
+            .WithName("MockSimulatePaid")
+            .WithTags("Billing")
+            .WithSummary("DEV/CI: mark a mock payment paid and process its webhook")
+            .AllowAnonymous();
+        }
 
         return app;
     }

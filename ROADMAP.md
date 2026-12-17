@@ -225,7 +225,7 @@ the API (plus billing + admin); e2e smoke landed in Phase 9 (unit smoke still de
 
 ---
 
-## Phase 9 — Hardening & Delivery 🚧 (9a + security hardening + audit/retention + observability done; security review/perf/DR pending)
+## Phase 9 — Hardening & Delivery 🚧 (9a + security hardening/review + audit/retention + observability done; perf/DR/docs pending)
 
 - ✅ 9a: integration test harness — new `backend/tests/MediWay.IntegrationTests` project
       (xunit + Shouldly, packages centrally managed): `MediWayFactory` boots the real API host
@@ -253,7 +253,18 @@ the API (plus billing + admin); e2e smoke landed in Phase 9 (unit smoke still de
       `AuditRetentionWorker` (default 7-year / 2,555-day window, disabled by default) + policy
       documented in `docs/data-retention.md` and ADR-0013. Covered by unit (23/23) + integration
       (14/14, incl. direct `mediway_app` RLS + immutability check) tests.
-- ⬜ Security review: encryption at rest/in transit, RLS verification, OWASP ASVS pass, pen-test checklist.
+- ✅ Security review: encryption at rest/in transit, RLS verification, OWASP ASVS pass, pen-test
+      checklist (`docs/security-review.md`). Remediated 7 findings: enforced Identity lockout in
+      `LoginCommandHandler` (`IsLockedOutAsync`/`AccessFailedAsync`/`ResetAccessFailedCountAsync`),
+      gated dev mock payment simulation endpoint to Development only, added fail-closed
+      `StartupSecurityValidator` (rejects missing/weak/dev `Jwt:Key` and `FieldEncryptionKey`
+      outside Development; `ValidateIssuerSigningKey = true` unconditionally), added upload
+      magic-byte `FileSignatureValidator` (PDF/DOC/DOCX/PNG/JPEG), upgraded rate limiting to
+      per-client-IP partitions (`20 req/min` on `/api/v1/auth/*`, `100 req/min` elsewhere),
+      gated OpenAPI/Scalar to Development (opt-in via `OpenApi:Enabled`) + `Cache-Control: no-store`
+      on `/api/`, and replaced deprecated HTTP-only S3 bucket check (0 build warnings).
+      Automated verification in `SecurityReviewTests` (24/24 integration tests pass, incl. all 10
+      tenant tables RLS + default-deny as `mediway_app` + raw DB/blob ciphertext checks).
 - ⬜ Performance: query profiling, indexing, caching, pagination everywhere.
 - ✅ Observability: structured logs, health/readiness, metrics, tracing (OpenTelemetry) —
       native `MediWayTelemetry` (`ActivitySource` + `Meter`) + outermost CQRS

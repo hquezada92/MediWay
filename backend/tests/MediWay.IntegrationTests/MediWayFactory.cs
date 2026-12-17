@@ -36,6 +36,8 @@ public sealed class MediWayFactory : WebApplicationFactory<Program>, IAsyncLifet
 
     public CapturingEmailSender Email { get; } = new();
 
+    public InMemoryFileStorage Storage { get; } = new();
+
     public string ConnectionString => _db.GetConnectionString();
 
     public async Task InitializeAsync()
@@ -70,7 +72,7 @@ public sealed class MediWayFactory : WebApplicationFactory<Program>, IAsyncLifet
             services.AddSingleton<IEmailSender>(Email);
 
             services.RemoveAll<IFileStorage>();
-            services.AddSingleton<IFileStorage>(new InMemoryFileStorage());
+            services.AddSingleton<IFileStorage>(Storage);
         });
     }
 
@@ -91,9 +93,11 @@ public sealed class MediWayFactory : WebApplicationFactory<Program>, IAsyncLifet
         }
     }
 
-    private sealed class InMemoryFileStorage : IFileStorage
+    public sealed class InMemoryFileStorage : IFileStorage
     {
         private readonly Dictionary<string, byte[]> _store = [];
+
+        public IReadOnlyDictionary<string, byte[]> StoredObjects => _store;
 
         public Task EnsureBucketAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 

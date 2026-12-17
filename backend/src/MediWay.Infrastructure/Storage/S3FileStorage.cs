@@ -1,6 +1,7 @@
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
+using Amazon.S3.Util;
 using Microsoft.Extensions.Options;
 
 namespace MediWay.Infrastructure.Storage;
@@ -29,7 +30,7 @@ public sealed class S3FileStorage : IFileStorage, IDisposable
 
     public async Task EnsureBucketAsync(CancellationToken cancellationToken = default)
     {
-        var exists = await _client.DoesS3BucketExistAsync(_options.Bucket);
+        var exists = await AmazonS3Util.DoesS3BucketExistV2Async(_client, _options.Bucket);
         if (!exists)
         {
             await _client.PutBucketAsync(new PutBucketRequest { BucketName = _options.Bucket }, cancellationToken);

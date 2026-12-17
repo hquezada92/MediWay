@@ -63,9 +63,26 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, Result<A
             return Result.Failure<AuthTokensResponse>("invalid_credentials", "Invalid email or password.");
         }
 
+        if (await _userManager.IsLockedOutAsync(user))
+        {
+            await _audit.LogAsync(new AuditEvent(
+                Action: "Auth.LoginFailed",
+                EntityType: "Auth",
+                EntityId: user.Id.ToString(),
+                TenantId: user.TenantId,
+                ActorUserId: user.Id.ToString(),
+                ActorEmail: user.Email,
+                Details: "reason=locked_out"), cancellationToken);
+
+            // Same generic error to prevent account-state enumeration.
+            return Result.Failure<AuthTokensResponse>("invalid_credentials", "Invalid email or password.");
+        }
+
         var passwordOk = await _userManager.CheckPasswordAsync(user, request.Request.Password);
         if (!passwordOk)
         {
+            await _userManager.AccessFailedAsync(user);
+
             await _audit.LogAsync(new AuditEvent(
                 Action: "Auth.LoginFailed",
                 EntityType: "Auth",
@@ -77,6 +94,8 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, Result<A
 
             return Result.Failure<AuthTokensResponse>("invalid_credentials", "Invalid email or password.");
         }
+
+        await _userManager.ResetAccessFailedCountAsync(user);
 
         var roles = await _userManager.GetRolesAsync(user);
         var accessToken = _tokens.GenerateAccessToken(user, roles);

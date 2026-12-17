@@ -36,6 +36,9 @@ using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Fail closed on missing, weak, or dev-placeholder cryptographic keys (especially outside Development).
+StartupSecurityValidator.Validate(builder.Configuration, builder.Environment.IsDevelopment());
+
 // Observability: structured JSON console logs (outside Dev) + OpenTelemetry tracing/metrics.
 builder.AddMediWayObservability();
 
@@ -106,10 +109,8 @@ builder.Services
             ValidAudience = jwt.Audience,
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromSeconds(30),
-            ValidateIssuerSigningKey = jwt.IsConfigured,
-            IssuerSigningKey = jwt.IsConfigured
-                ? new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key))
-                : null,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
         };
     });
 
@@ -137,13 +138,15 @@ builder.Services.AddCors(options =>
 });
 
 // Rate limiting (opt-in: enabled by default outside Development via config "RateLimiting:Enabled").
+// Partitioned per client IP with a stricter bucket for /api/v1/auth/* endpoints to deter brute force
+// without allowing one tenant/client to exhaust another's quota.
 var enableRateLimiting = builder.Configuration.GetValue("RateLimiting:Enabled", !builder.Environment.IsDevelopment());
 if (enableRateLimiting)
 {
     builder.Services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-        options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(_ => FixedWindowPartition());
+        options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(CreateRateLimitPartition);
     });
 }
 
@@ -167,13 +170,19 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-// Baseline security response headers on every response.
+// Baseline security response headers on every response (+ no-store caching for /api/ medical data).
 app.Use(async (context, next) =>
 {
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";
     context.Response.Headers["X-Frame-Options"] = "DENY";
     context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+    if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.Headers["Cache-Control"] = "no-store";
+        context.Response.Headers["Pragma"] = "no-cache";
+    }
+
     await next();
 });
 
@@ -187,9 +196,12 @@ app.UseAuthentication();
 app.UseMiddleware<TenantTelemetryMiddleware>();
 app.UseAuthorization();
 
-// OpenAPI document + Scalar UI
-app.MapOpenApi();
-app.MapScalarApiReference(options => options.WithTitle("MediWay API"));
+// OpenAPI document + Scalar UI (Development by default; opt-in outside Development via OpenApi:Enabled).
+if (app.Environment.IsDevelopment() || builder.Configuration.GetValue("OpenApi:Enabled", false))
+{
+    app.MapOpenApi();
+    app.MapScalarApiReference(options => options.WithTitle("MediWay API"));
+}
 
 // Liveness: always healthy. Readiness: include the database check (tagged "ready").
 app.MapHealthChecks("/health", new HealthCheckOptions
@@ -211,7 +223,7 @@ app.MapPatientFileEndpoints();
 app.MapAppointmentEndpoints();
 app.MapHistoryEndpoints();
 app.MapNotificationEndpoints();
-app.MapPaymentEndpoints();
+app.MapPaymentEndpoints(includeDevMockEndpoints: app.Environment.IsDevelopment());
 app.MapAuditLogEndpoints();
 
 app.MapGet("/", () => Results.Ok(new
@@ -243,14 +255,20 @@ catch (Exception ex)
 
 app.Run();
 
-/// <summary>Single global fixed-window partition: 100 requests/minute for every client.</summary>
-static RateLimitPartition<string> FixedWindowPartition() => RateLimitPartition.GetFixedWindowLimiter(
-    partitionKey: "global",
-    factory: _ => new FixedWindowRateLimiterOptions
-    {
-        PermitLimit = 100,
-        Window = TimeSpan.FromMinutes(1),
-    });
+/// <summary>Per-client-IP fixed-window rate limiter: 20 req/min on auth endpoints, 100 req/min elsewhere.</summary>
+static RateLimitPartition<string> CreateRateLimitPartition(HttpContext context)
+{
+    var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    var isAuth = context.Request.Path.StartsWithSegments("/api/v1/auth", StringComparison.OrdinalIgnoreCase);
+
+    return RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: isAuth ? $"auth:{ip}" : $"api:{ip}",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = isAuth ? 20 : 100,
+            Window = TimeSpan.FromMinutes(1),
+        });
+}
 
 /// <summary>Exposed for integration tests (WebApplicationFactory).</summary>
 public partial class Program;

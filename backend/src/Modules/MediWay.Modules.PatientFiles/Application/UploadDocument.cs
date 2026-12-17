@@ -71,6 +71,13 @@ public sealed class UploadDocumentCommandHandler : IRequestHandler<UploadDocumen
 
     public async Task<Result<DocumentResponse>> Handle(UploadDocumentCommand request, CancellationToken cancellationToken)
     {
+        if (!FileSignatureValidator.Matches(request.ContentType, request.Content))
+        {
+            return Result.Failure<DocumentResponse>(
+                "invalid_file_signature",
+                "File content does not match the declared content type.");
+        }
+
         var file = await _db.Set<PatientFile>()
             .FirstOrDefaultAsync(f => f.Id == request.PatientFileId, cancellationToken);
         if (file is null)
