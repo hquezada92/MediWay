@@ -46,15 +46,16 @@ public sealed class ListUsersQueryHandler : IRequestHandler<ListUsersQuery, Resu
 
         var userIds = users.Select(u => u.Id).ToList();
 
-        var roleLinks = await (
-            from ur in _db.Set<IdentityUserRole<Guid>>()
-            join r in _db.Set<ApplicationRole>() on ur.RoleId equals r.Id
-            where userIds.Contains(ur.UserId)
-            select new { ur.UserId, Role = r.Name! })
-            .ToListAsync(cancellationToken);
-
-        var rolesByUser = roleLinks.GroupBy(x => x.UserId)
-            .ToDictionary(g => g.Key, g => g.Select(x => x.Role).ToList());
+        var rolesByUser = userIds.Count == 0
+            ? new Dictionary<Guid, List<string>>()
+            : (await (
+                from ur in _db.Set<IdentityUserRole<Guid>>()
+                join r in _db.Set<ApplicationRole>() on ur.RoleId equals r.Id
+                where userIds.Contains(ur.UserId)
+                select new { ur.UserId, Role = r.Name! })
+                .ToListAsync(cancellationToken))
+                .GroupBy(x => x.UserId)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.Role).ToList());
 
         var items = users.Select(u => new UserResponse(
             u.Id,

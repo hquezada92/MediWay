@@ -63,6 +63,10 @@ public class MediWayDbContext : IdentityDbContext<ApplicationUser, ApplicationRo
 
         builder.ApplyConfigurationsFromAssembly(typeof(MediWayDbContext).Assembly);
 
+        // Tenant-scoped user listing index (ApplicationUser is configured by IdentityDbContext).
+        builder.Entity<ApplicationUser>()
+            .HasIndex(u => new { u.TenantId, u.Email });
+
         ApplyEncryptionConverters(builder);
         ApplyGlobalQueryFilters(builder);
     }

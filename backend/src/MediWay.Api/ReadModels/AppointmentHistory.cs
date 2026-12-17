@@ -47,14 +47,17 @@ public sealed class AppointmentHistoryService
     public async Task<PagedResult<AppointmentHistoryItem>> GetPatientHistoryAsync(
         Guid patientId, int page, int pageSize, CancellationToken cancellationToken)
     {
+        var safePage = Math.Max(1, page);
+        var safePageSize = Math.Clamp(pageSize, 1, 100);
+
         var query = _db.Set<Appointment>().AsNoTracking().Where(a => a.PatientId == patientId);
 
         var totalCount = await query.CountAsync(cancellationToken);
 
         var rows = await query
             .OrderByDescending(a => a.ScheduledAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .Skip((safePage - 1) * safePageSize)
+            .Take(safePageSize)
             .Select(a => new
             {
                 a.Id,
@@ -68,15 +71,15 @@ public sealed class AppointmentHistoryService
 
         var ids = rows.Select(r => r.Id).ToList();
 
-        var docs = await _db.Set<Document>().AsNoTracking()
-            .Where(d => d.AppointmentId != null && ids.Contains(d.AppointmentId.Value))
-            .Select(d => new { d.Id, d.AppointmentId, d.FileName, d.ContentType, d.SizeBytes })
-            .ToListAsync(cancellationToken);
-
-        var docsByAppointment = docs
-            .GroupBy(d => d.AppointmentId!.Value)
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<HistoryDocumentPreview>)g
-                .Select(x => new HistoryDocumentPreview(x.Id, x.FileName, x.ContentType, x.SizeBytes)).ToList());
+        var docsByAppointment = ids.Count == 0
+            ? new Dictionary<Guid, IReadOnlyList<HistoryDocumentPreview>>()
+            : (await _db.Set<Document>().AsNoTracking()
+                .Where(d => d.AppointmentId != null && ids.Contains(d.AppointmentId.Value))
+                .Select(d => new { d.Id, d.AppointmentId, d.FileName, d.ContentType, d.SizeBytes })
+                .ToListAsync(cancellationToken))
+                .GroupBy(d => d.AppointmentId!.Value)
+                .ToDictionary(g => g.Key, g => (IReadOnlyList<HistoryDocumentPreview>)g
+                    .Select(x => new HistoryDocumentPreview(x.Id, x.FileName, x.ContentType, x.SizeBytes)).ToList());
 
         var items = rows.Select(r => new AppointmentHistoryItem(
             r.Id, r.ScheduledAt, r.Status.ToString(), r.DoctorId, r.Reason,
@@ -84,7 +87,7 @@ public sealed class AppointmentHistoryService
             docsByAppointment.TryGetValue(r.Id, out var dl) ? dl : []))
             .ToList();
 
-        return new PagedResult<AppointmentHistoryItem>(items, page, pageSize, totalCount);
+        return new PagedResult<AppointmentHistoryItem>(items, safePage, safePageSize, totalCount);
     }
 
     public async Task<AppointmentHistoryDetail?> GetDetailAsync(Guid appointmentId, CancellationToken cancellationToken)

@@ -16,8 +16,9 @@ public sealed class PatientConfiguration : IEntityTypeConfiguration<Patient>
         // Encrypted PII columns are unbounded: ciphertext (base64 nonce+ct+tag) exceeds plaintext.
         builder.Property(p => p.Notes).HasMaxLength(4000);
 
-        // Common access pattern: list/search patients within a tenant.
+        // Common access patterns: list/search patients by name or newest-first within a tenant.
         builder.HasIndex(p => new { p.TenantId, p.LastName, p.FirstName });
+        builder.HasIndex(p => new { p.TenantId, p.CreatedAt });
 
         // Tenant isolation + soft-delete filters are applied globally by MediWayDbContext.
     }

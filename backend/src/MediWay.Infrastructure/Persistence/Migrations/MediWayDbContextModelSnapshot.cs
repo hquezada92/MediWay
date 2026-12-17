@@ -187,6 +187,8 @@ namespace MediWay.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex");
 
+                    b.HasIndex("TenantId", "Email");
+
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
@@ -255,6 +257,10 @@ namespace MediWay.Infrastructure.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Status", "ScheduledAt");
+
+                    b.HasIndex("TenantId", "ScheduledAt");
 
                     b.HasIndex("TenantId", "DoctorId", "ScheduledAt");
 
@@ -465,6 +471,10 @@ namespace MediWay.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProviderPaymentId")
                         .IsUnique();
 
+                    b.HasIndex("TenantId", "AppointmentId");
+
+                    b.HasIndex("TenantId", "CreatedAt");
+
                     b.HasIndex("TenantId", "PatientId");
 
                     b.HasIndex("TenantId", "Status");
@@ -503,6 +513,8 @@ namespace MediWay.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
 
                     b.HasIndex("TokenHash")
                         .IsUnique();
@@ -598,6 +610,8 @@ namespace MediWay.Infrastructure.Persistence.Migrations
                     b.HasIndex("Status", "CreatedAt");
 
                     b.HasIndex("TenantId", "AppointmentId");
+
+                    b.HasIndex("TenantId", "CreatedAt");
 
                     b.ToTable("notifications", (string)null);
                 });
@@ -806,6 +820,8 @@ namespace MediWay.Infrastructure.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CreatedAt");
 
                     b.HasIndex("TenantId", "LastName", "FirstName");
 

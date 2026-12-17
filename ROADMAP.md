@@ -225,7 +225,7 @@ the API (plus billing + admin); e2e smoke landed in Phase 9 (unit smoke still de
 
 ---
 
-## Phase 9 — Hardening & Delivery 🚧 (9a + security hardening/review + audit/retention + observability done; perf/DR/docs pending)
+## Phase 9 — Hardening & Delivery 🚧 (9a + security hardening/review + audit/retention + observability + performance done; DR/docs/gates pending)
 
 - ✅ 9a: integration test harness — new `backend/tests/MediWay.IntegrationTests` project
       (xunit + Shouldly, packages centrally managed): `MediWayFactory` boots the real API host
@@ -265,7 +265,13 @@ the API (plus billing + admin); e2e smoke landed in Phase 9 (unit smoke still de
       on `/api/`, and replaced deprecated HTTP-only S3 bucket check (0 build warnings).
       Automated verification in `SecurityReviewTests` (24/24 integration tests pass, incl. all 10
       tenant tables RLS + default-deny as `mediway_app` + raw DB/blob ciphertext checks).
-- ⬜ Performance: query profiling, indexing, caching, pagination everywhere.
+- ✅ Performance: query profiling, indexing, caching, pagination everywhere (`docs/performance.md`).
+      Eliminated 3×N+1 loop in `NotificationWorker` (+ fixed `!IsDeleted` filter), split-query
+      pagination without collection-join counts in `ListAppointments`/`ListPrescriptions`, clamped
+      `AppointmentHistory` paging + skipped empty child round-trips in History & `ListUsers`;
+      added 8 indexes across 6 tables (migration `AddPerformanceIndexes`); introduced fail-closed
+      tenant-isolated `ITenantCache`/`MemoryTenantCache` (wired to notification templates with
+      immediate write invalidation). Verified by unit (29/29) + integration (28/28) tests.
 - ✅ Observability: structured logs, health/readiness, metrics, tracing (OpenTelemetry) —
       native `MediWayTelemetry` (`ActivitySource` + `Meter`) + outermost CQRS
       `TelemetryPipelineBehavior` (spans + request count/latency metrics + slow-request/failure

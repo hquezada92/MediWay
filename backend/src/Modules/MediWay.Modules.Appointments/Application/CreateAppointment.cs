@@ -116,7 +116,7 @@ public sealed class ListAppointmentsQueryHandler
     public async Task<Result<SharedKernel.Common.Paging.PagedResult<AppointmentResponse>>> Handle(
         ListAppointmentsQuery request, CancellationToken cancellationToken)
     {
-        var query = _db.Set<Appointment>().AsNoTracking().Include(a => a.Tests).AsQueryable();
+        var query = _db.Set<Appointment>().AsNoTracking().AsQueryable();
 
         if (request.PatientId is not null) query = query.Where(a => a.PatientId == request.PatientId);
         if (request.DoctorId is not null) query = query.Where(a => a.DoctorId == request.DoctorId);
@@ -129,6 +129,8 @@ public sealed class ListAppointmentsQueryHandler
             .OrderBy(a => a.ScheduledAt)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
+            .Include(a => a.Tests)
+            .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
         var items = entities.Select(a => a.ToResponse()).ToList();

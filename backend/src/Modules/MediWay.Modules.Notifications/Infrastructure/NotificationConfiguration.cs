@@ -20,6 +20,7 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
         builder.Property(n => n.DedupeKey).HasMaxLength(200);
 
         builder.HasIndex(n => new { n.TenantId, n.AppointmentId });
+        builder.HasIndex(n => new { n.TenantId, n.CreatedAt });
         builder.HasIndex(n => new { n.Status, n.CreatedAt });
         builder.HasIndex(n => n.DedupeKey).IsUnique();
     }

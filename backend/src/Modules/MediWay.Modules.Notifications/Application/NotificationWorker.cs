@@ -80,31 +80,55 @@ public sealed class NotificationWorker : BackgroundService
 
     private async Task CreateComingSoonAsync(MediWayDbContext db, CancellationToken ct)
     {
+        var template = await db.Set<NotificationTemplate>().AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Kind == NotificationKind.AppointmentComingSoon, ct);
+        if (template is null || !template.IsActive)
+        {
+            return;
+        }
+
         var now = DateTimeOffset.UtcNow;
         var cutoff = now + ComingSoonWindow;
 
-        var upcoming = await db.Set<Appointment>().IgnoreQueryFilters()
-            .Where(a => a.Status == AppointmentStatus.Scheduled && a.ScheduledAt > now && a.ScheduledAt <= cutoff)
+        var upcoming = await db.Set<Appointment>().IgnoreQueryFilters().AsNoTracking()
+            .Where(a => !a.IsDeleted && a.Status == AppointmentStatus.Scheduled && a.ScheduledAt > now && a.ScheduledAt <= cutoff)
             .Select(a => new { a.Id, a.TenantId, a.PatientId, a.ScheduledAt })
             .ToListAsync(ct);
 
-        foreach (var a in upcoming)
+        if (upcoming.Count == 0)
         {
-            var key = $"soon:{a.Id}:{a.ScheduledAt:yyyyMMddHH}";
-            if (await db.Set<Notification>().IgnoreQueryFilters().AnyAsync(n => n.DedupeKey == key, ct))
-            {
-                continue;
-            }
+            return;
+        }
 
-            var template = await db.Set<NotificationTemplate>()
-                .FirstOrDefaultAsync(t => t.Kind == NotificationKind.AppointmentComingSoon, ct);
-            if (template is null || !template.IsActive)
-            {
-                continue;
-            }
+        // Batch dedupe lookup + patient lookup (2 queries instead of 3*N inside the loop).
+        var keysByAppointment = upcoming.ToDictionary(
+            a => a.Id,
+            a => $"soon:{a.Id}:{a.ScheduledAt:yyyyMMddHH}");
+        var candidateKeys = keysByAppointment.Values.ToList();
 
-            var patient = await db.Set<Patient>().IgnoreQueryFilters()
-                .FirstOrDefaultAsync(p => p.Id == a.PatientId, ct);
+        var existingKeys = (await db.Set<Notification>().IgnoreQueryFilters().AsNoTracking()
+            .Where(n => n.DedupeKey != null && candidateKeys.Contains(n.DedupeKey))
+            .Select(n => n.DedupeKey!)
+            .ToListAsync(ct))
+            .ToHashSet(StringComparer.Ordinal);
+
+        var toNotify = upcoming
+            .Where(a => !existingKeys.Contains(keysByAppointment[a.Id]))
+            .ToList();
+
+        if (toNotify.Count == 0)
+        {
+            return;
+        }
+
+        var patientIds = toNotify.Select(a => a.PatientId).Distinct().ToList();
+        var patientsById = await db.Set<Patient>().IgnoreQueryFilters().AsNoTracking()
+            .Where(p => patientIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, ct);
+
+        foreach (var a in toNotify)
+        {
+            patientsById.TryGetValue(a.PatientId, out var patient);
             var patientName = patient is null ? "" : $"{patient.FirstName} {patient.LastName}";
 
             db.Set<Notification>().Add(new Notification
@@ -118,7 +142,7 @@ public sealed class NotificationWorker : BackgroundService
                 Title = TemplateRenderer.Render(template.SubjectTemplate, "MediWay", patientName, "", a.ScheduledAt, null),
                 Body = TemplateRenderer.Render(template.BodyTemplate, "MediWay", patientName, "", a.ScheduledAt, null),
                 Status = NotificationStatus.Pending,
-                DedupeKey = key,
+                DedupeKey = keysByAppointment[a.Id],
             });
         }
 

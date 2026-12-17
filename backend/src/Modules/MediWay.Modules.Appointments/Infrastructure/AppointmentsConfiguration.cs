@@ -17,6 +17,8 @@ public sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appointm
 
         builder.HasIndex(a => new { a.TenantId, a.DoctorId, a.ScheduledAt });
         builder.HasIndex(a => new { a.TenantId, a.PatientId, a.ScheduledAt });
+        builder.HasIndex(a => new { a.TenantId, a.ScheduledAt });
+        builder.HasIndex(a => new { a.Status, a.ScheduledAt });
 
         builder.HasMany(a => a.Tests)
             .WithOne(t => t.Appointment)

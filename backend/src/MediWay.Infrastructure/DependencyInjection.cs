@@ -1,10 +1,12 @@
 using MediWay.Infrastructure.Audit;
+using MediWay.Infrastructure.Caching;
 using MediWay.Infrastructure.Events;
 using MediWay.Infrastructure.Mail;
 using MediWay.Infrastructure.Persistence;
 using MediWay.Infrastructure.Security;
 using MediWay.Infrastructure.Storage;
 using MediWay.SharedKernel.Audit;
+using MediWay.SharedKernel.Caching;
 using MediWay.SharedKernel.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -45,6 +47,10 @@ public static class DependencyInjection
 
             options.AddInterceptors(sp.GetRequiredService<TenantConnectionInterceptor>());
         });
+
+        // Tenant-safe caching (native IMemoryCache; swappable to Redis/HybridCache later).
+        services.AddMemoryCache();
+        services.AddSingleton<ITenantCache, MemoryTenantCache>();
 
         // Audit logging + opt-in retention pruning.
         services.Configure<AuditRetentionOptions>(configuration.GetSection(AuditRetentionOptions.SectionName));

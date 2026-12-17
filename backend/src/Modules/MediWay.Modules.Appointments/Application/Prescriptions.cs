@@ -90,6 +90,7 @@ public sealed class ListPrescriptionsQueryHandler : IRequestHandler<ListPrescrip
     {
         var items = await _db.Set<Prescription>().AsNoTracking()
             .Include(p => p.Items)
+            .AsSplitQuery()
             .Where(p => p.AppointmentId == request.AppointmentId)
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync(cancellationToken);

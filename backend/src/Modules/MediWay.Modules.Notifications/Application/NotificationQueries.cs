@@ -1,6 +1,7 @@
 using FluentValidation;
 using MediWay.Infrastructure.Persistence;
 using MediWay.Modules.Notifications.Domain;
+using MediWay.SharedKernel.Caching;
 using MediWay.SharedKernel.Common.Paging;
 using MediWay.SharedKernel.Common.Results;
 using MediWay.SharedKernel.Cqrs;
@@ -67,18 +68,29 @@ public sealed record ListTemplatesQuery : IRequest<Result<IReadOnlyList<Template
 
 public sealed class ListTemplatesQueryHandler : IRequestHandler<ListTemplatesQuery, Result<IReadOnlyList<TemplateResponse>>>
 {
-    private readonly MediWayDbContext _db;
+    public const string CacheKey = "notification-templates";
 
-    public ListTemplatesQueryHandler(MediWayDbContext db) => _db = db;
+    private readonly MediWayDbContext _db;
+    private readonly ITenantCache _cache;
+
+    public ListTemplatesQueryHandler(MediWayDbContext db, ITenantCache cache)
+    {
+        _db = db;
+        _cache = cache;
+    }
 
     public async Task<Result<IReadOnlyList<TemplateResponse>>> Handle(ListTemplatesQuery request, CancellationToken cancellationToken)
     {
-        var items = await _db.Set<NotificationTemplate>().AsNoTracking()
-            .OrderBy(t => t.Kind)
-            .Select(t => new TemplateResponse(t.Id, t.Kind.ToString(), t.SubjectTemplate, t.BodyTemplate, t.IsActive))
-            .ToListAsync(cancellationToken);
+        var items = await _cache.GetOrCreateGlobalAsync<IReadOnlyList<TemplateResponse>>(
+            CacheKey,
+            async ct => await _db.Set<NotificationTemplate>().AsNoTracking()
+                .OrderBy(t => t.Kind)
+                .Select(t => new TemplateResponse(t.Id, t.Kind.ToString(), t.SubjectTemplate, t.BodyTemplate, t.IsActive))
+                .ToListAsync(ct),
+            TimeSpan.FromMinutes(5),
+            cancellationToken);
 
-        return Result.Success<IReadOnlyList<TemplateResponse>>(items);
+        return Result.Success(items);
     }
 }
 
@@ -96,8 +108,13 @@ public sealed class UpdateTemplateCommandValidator : AbstractValidator<UpdateTem
 public sealed class UpdateTemplateCommandHandler : IRequestHandler<UpdateTemplateCommand, Result<TemplateResponse>>
 {
     private readonly MediWayDbContext _db;
+    private readonly ITenantCache _cache;
 
-    public UpdateTemplateCommandHandler(MediWayDbContext db) => _db = db;
+    public UpdateTemplateCommandHandler(MediWayDbContext db, ITenantCache cache)
+    {
+        _db = db;
+        _cache = cache;
+    }
 
     public async Task<Result<TemplateResponse>> Handle(UpdateTemplateCommand request, CancellationToken cancellationToken)
     {
@@ -113,6 +130,7 @@ public sealed class UpdateTemplateCommandHandler : IRequestHandler<UpdateTemplat
         template.IsActive = request.Request.IsActive;
 
         await _db.SaveChangesAsync(cancellationToken);
+        _cache.RemoveGlobal(ListTemplatesQueryHandler.CacheKey);
 
         return Result.Success(new TemplateResponse(template.Id, template.Kind.ToString(),
             template.SubjectTemplate, template.BodyTemplate, template.IsActive));
