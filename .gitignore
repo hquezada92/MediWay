@@ -68,6 +68,7 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+!.env.*.example
 appsettings.*.Local.json
 *.pfx
 *.key

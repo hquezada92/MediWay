@@ -162,6 +162,23 @@ health/readiness probes, without leaking medical PII or coupling modules to a ve
 no collector is configured, and strict PII isolation across all telemetry signals (see
 `docs/observability.md`).
 
+## ADR-0015 — Backups, DR & Pre-Deploy Expand-and-Contract Migrations
+
+**Context:** Medical records require verifiable backups, strict key separation, and zero-downtime
+schema evolution without giving the runtime API DDL privileges.
+**Decision:**
+- Keep runtime containers (`backend/Dockerfile`, `frontend/Dockerfile`) least-privilege and
+  read-only where possible; never auto-migrate on API startup.
+- Apply EF Core migrations in an explicit pre-deploy step (`infra/scripts/deploy-migrate.sh`) as
+  DB owner using expand-and-contract rules so both Blue and Green (or rolling N-1/N) API replicas
+  remain compatible with the schema.
+- Back up PostgreSQL via WAL/PITR + checksummed `pg_dump -Fc` (`infra/scripts/backup-postgres.sh`),
+  replicate encrypted S3 blobs (`infra/scripts/backup-storage.sh`), back up
+  `Security:FieldEncryptionKey` independently in KMS, and verify post-restore RLS across all 10
+  tenant tables in `infra/scripts/restore-postgres.sh`.
+**Consequences:** Safe rolling and blue/green deployments with instant app-level rollback, and
+repeatable DR drills that verify tenant isolation survives restore (see `docs/deployment-and-dr.md`).
+
 ---
 
 _Decision log for defaults not requiring a full ADR: file-scoped namespaces; Guid keys; versioned

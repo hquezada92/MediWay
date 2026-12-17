@@ -225,7 +225,7 @@ the API (plus billing + admin); e2e smoke landed in Phase 9 (unit smoke still de
 
 ---
 
-## Phase 9 — Hardening & Delivery 🚧 (9a + security hardening/review + audit/retention + observability + performance done; DR/docs/gates pending)
+## Phase 9 — Hardening & Delivery 🚧 (only coverage gates, load tests & final runbook/docs remaining)
 
 - ✅ 9a: integration test harness — new `backend/tests/MediWay.IntegrationTests` project
       (xunit + Shouldly, packages centrally managed): `MediWayFactory` boots the real API host
@@ -282,7 +282,14 @@ the API (plus billing + admin); e2e smoke landed in Phase 9 (unit smoke still de
       OpenTelemetry tracing/metrics/logs in `MediWay.Api` (ASP.NET Core, HttpClient, Runtime,
       `Npgsql`, `MediWay.Application`) with opt-in OTLP/Console exporters. Documented in
       `docs/observability.md` + ADR-0014; covered by unit (26/26) + integration (18/18) tests.
-- ⬜ Backups/DR for Postgres + MinIO; migration strategy; blue/green or rolling deploy.
+- ✅ Backups/DR for Postgres + S3/MinIO; migration strategy; blue/green or rolling deploy
+      (`docs/deployment-and-dr.md`, ADR-0015). Added production multi-stage Dockerfiles
+      (`backend/Dockerfile` non-root, `frontend/Dockerfile` + `frontend/nginx.conf` with CSP &
+      immutable asset caching), `infra/docker/docker-compose.prod.yml` + `.env.prod.example`,
+      and tested operational scripts (`infra/scripts/backup-postgres.sh`, `restore-postgres.sh`
+      with checksum + post-restore 10-table RLS verification, `backup-storage.sh`,
+      `deploy-migrate.sh` with `--script-only` idempotent SQL generation). Verified live via
+      end-to-end throwaway Postgres migrate → backup → checksum → restore → RLS drill.
 - ⬜ Coverage gates; load tests; documentation (API + runbook).
 
 **DoD:** production-ready, secure, observable, backed-up deployment with docs.
