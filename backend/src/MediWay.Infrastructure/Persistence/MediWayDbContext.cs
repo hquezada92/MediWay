@@ -1,7 +1,9 @@
 using System.Linq.Expressions;
 using System.Reflection;
+using MediWay.Infrastructure.Audit;
 using MediWay.Infrastructure.Identity;
 using MediWay.Infrastructure.Security;
+using MediWay.SharedKernel.Audit;
 using MediWay.SharedKernel.Common;
 using MediWay.SharedKernel.Domain;
 using MediWay.SharedKernel.MultiTenancy;
@@ -23,19 +25,22 @@ public class MediWayDbContext : IdentityDbContext<ApplicationUser, ApplicationRo
     private readonly ICurrentUser? _currentUser;
     private readonly IModuleAssemblies? _moduleAssemblies;
     private readonly IEncryptionService? _encryption;
+    private readonly IAuditRequestContext? _auditRequestContext;
 
     public MediWayDbContext(
         DbContextOptions<MediWayDbContext> options,
         ITenantContext tenantContext,
         ICurrentUser currentUser,
         IModuleAssemblies moduleAssemblies,
-        IEncryptionService encryption)
+        IEncryptionService encryption,
+        IAuditRequestContext? auditRequestContext = null)
         : base(options)
     {
         _tenantContext = tenantContext;
         _currentUser = currentUser;
         _moduleAssemblies = moduleAssemblies;
         _encryption = encryption;
+        _auditRequestContext = auditRequestContext;
     }
 
     /// <summary>Exposed so EF query filters can reference it per-request (parameterized by EF).</summary>
@@ -78,15 +83,23 @@ public class MediWayDbContext : IdentityDbContext<ApplicationUser, ApplicationRo
     {
         var now = DateTimeOffset.UtcNow;
         var currentUserId = _currentUser?.UserId;
+        var currentUserName = _currentUser?.UserName;
+        var fallbackTenantId = _tenantContext?.TenantId;
+        var correlationId = _auditRequestContext?.CorrelationId;
+        var ipAddress = _auditRequestContext?.IpAddress;
 
-        foreach (var entry in ChangeTracker.Entries())
+        List<AuditLog>? pendingAudits = null;
+
+        foreach (var entry in ChangeTracker.Entries().ToList())
         {
+            string? auditVerb = null;
+
             switch (entry.State)
             {
                 case EntityState.Added:
                     if (entry.Entity is ITenantEntity tenantEntity
                         && tenantEntity.TenantId == Guid.Empty
-                        && _tenantContext?.TenantId is { } tenantId)
+                        && fallbackTenantId is { } tenantId)
                     {
                         tenantEntity.TenantId = tenantId;
                     }
@@ -97,6 +110,7 @@ public class MediWayDbContext : IdentityDbContext<ApplicationUser, ApplicationRo
                         added.CreatedBy = currentUserId;
                     }
 
+                    auditVerb = "Created";
                     break;
 
                 case EntityState.Modified:
@@ -106,6 +120,7 @@ public class MediWayDbContext : IdentityDbContext<ApplicationUser, ApplicationRo
                         updated.UpdatedBy = currentUserId;
                     }
 
+                    auditVerb = "Updated";
                     break;
 
                 case EntityState.Deleted:
@@ -123,8 +138,28 @@ public class MediWayDbContext : IdentityDbContext<ApplicationUser, ApplicationRo
                         }
                     }
 
+                    auditVerb = "Deleted";
                     break;
             }
+
+            if (auditVerb is not null && AuditEntryFactory.ShouldAudit(entry.Metadata.ClrType))
+            {
+                pendingAudits ??= [];
+                pendingAudits.Add(AuditEntryFactory.CreateFromEntry(
+                    entry,
+                    auditVerb,
+                    now,
+                    fallbackTenantId,
+                    currentUserId,
+                    currentUserName,
+                    correlationId,
+                    ipAddress));
+            }
+        }
+
+        if (pendingAudits is { Count: > 0 })
+        {
+            Set<AuditLog>().AddRange(pendingAudits);
         }
     }
 
@@ -176,6 +211,12 @@ public class MediWayDbContext : IdentityDbContext<ApplicationUser, ApplicationRo
                 builder.Entity(clrType).HasQueryFilter(lambda);
             }
         }
+
+        // AuditLog has a nullable TenantId (null for platform/anonymous events), so it does not
+        // implement ITenantEntity; apply an explicit tenant filter that never leaks null rows to
+        // tenant-scoped callers.
+        builder.Entity<AuditLog>().HasQueryFilter(e =>
+            IgnoreTenantFilter || (CurrentTenantId != null && e.TenantId == CurrentTenantId));
     }
 
     /// <summary>

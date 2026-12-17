@@ -123,6 +123,25 @@ worker polls and dispatches via `IEmailSender`. No external scheduler library (p
 integration tests; `WebApplicationFactory` for endpoint tests. Avoid FluentAssertions (v8 licensing).
 **Consequences:** Real DB behavior in tests (RLS, EF), readable assertions, CI-friendly.
 
+## ADR-0013 — Audit Logging & Data Retention
+
+**Context:** As a multitenant medical platform, MediWay must track who created, modified, deleted,
+or accessed clinical records and security state, without leaking patient PII into audit payloads or
+violating tenant isolation.
+**Decision:**
+- Persist append-only audit entries in `audit_logs` (nullable `TenantId`: tenant-scoped for clinic
+  actions, `null` for platform/anonymous auth events) protected by EF Core global query filters,
+  PostgreSQL Row-Level Security (`ENABLE` + `FORCE`), and `REVOKE UPDATE` on `mediway_app`.
+- Capture domain entity mutations automatically inside `MediWayDbContext.SaveChanges` recording
+  **property names only** (never values) in `ChangedFields`; capture non-EF security/access events
+  (`Auth.LoginSucceeded/Failed`, `Auth.TokenRefreshed`, `Auth.LoggedOut`, `User.Created`,
+  `Document.Downloaded`) explicitly via `IAuditLogger`.
+- Expose a read-only, paged, filterable query endpoint (`GET /api/v1/audit-logs`, `TenantAdminOrAbove`).
+- Keep clinical records on logical delete only (never auto-purged); make audit-log retention pruning
+  (`AuditRetentionWorker`, default 7 years / 2,555 days) **opt-in** via `AuditRetention:EnableAutomaticPruning`.
+**Consequences:** Strong compliance posture with zero PII duplication in audit logs; operators
+retain explicit control over retention pruning and archival (see `docs/data-retention.md`).
+
 ---
 
 _Decision log for defaults not requiring a full ADR: file-scoped namespaces; Guid keys; versioned

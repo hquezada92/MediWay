@@ -3,6 +3,7 @@ using MediWay.Infrastructure.Identity;
 using MediWay.Infrastructure.Persistence;
 using MediWay.Modules.Identity.Domain;
 using MediWay.Modules.Identity.Services;
+using MediWay.SharedKernel.Audit;
 using MediWay.SharedKernel.Common.Results;
 using MediWay.SharedKernel.Cqrs;
 using MediWay.SharedKernel.Security;
@@ -26,17 +27,20 @@ public sealed class RefreshCommandHandler : IRequestHandler<RefreshCommand, Resu
     private readonly MediWayDbContext _db;
     private readonly IJwtTokenGenerator _tokens;
     private readonly JwtOptions _options;
+    private readonly IAuditLogger _audit;
 
     public RefreshCommandHandler(
         UserManager<ApplicationUser> userManager,
         MediWayDbContext db,
         IJwtTokenGenerator tokens,
-        IOptions<JwtOptions> options)
+        IOptions<JwtOptions> options,
+        IAuditLogger audit)
     {
         _userManager = userManager;
         _db = db;
         _tokens = tokens;
         _options = options.Value;
+        _audit = audit;
     }
 
     public async Task<Result<AuthTokensResponse>> Handle(RefreshCommand request, CancellationToken cancellationToken)
@@ -79,6 +83,14 @@ public sealed class RefreshCommandHandler : IRequestHandler<RefreshCommand, Resu
 
         await _db.SaveChangesAsync(cancellationToken);
 
+        await _audit.LogAsync(new AuditEvent(
+            Action: "Auth.TokenRefreshed",
+            EntityType: "Auth",
+            EntityId: user.Id.ToString(),
+            TenantId: user.TenantId,
+            ActorUserId: user.Id.ToString(),
+            ActorEmail: user.Email), cancellationToken);
+
         return Result.Success(new AuthTokensResponse(accessToken, opaque, _tokens.AccessTokenExpiry()));
     }
 }
@@ -88,8 +100,13 @@ public sealed record LogoutCommand(string RefreshToken) : IRequest<Result>;
 public sealed class LogoutCommandHandler : IRequestHandler<LogoutCommand, Result>
 {
     private readonly MediWayDbContext _db;
+    private readonly IAuditLogger _audit;
 
-    public LogoutCommandHandler(MediWayDbContext db) => _db = db;
+    public LogoutCommandHandler(MediWayDbContext db, IAuditLogger audit)
+    {
+        _db = db;
+        _audit = audit;
+    }
 
     public async Task<Result> Handle(LogoutCommand request, CancellationToken cancellationToken)
     {
@@ -106,6 +123,13 @@ public sealed class LogoutCommandHandler : IRequestHandler<LogoutCommand, Result
         {
             stored.RevokedAt = DateTimeOffset.UtcNow;
             await _db.SaveChangesAsync(cancellationToken);
+
+            await _audit.LogAsync(new AuditEvent(
+                Action: "Auth.LoggedOut",
+                EntityType: "Auth",
+                EntityId: stored.UserId.ToString(),
+                TenantId: stored.TenantId,
+                ActorUserId: stored.UserId.ToString()), cancellationToken);
         }
 
         return Result.Success();

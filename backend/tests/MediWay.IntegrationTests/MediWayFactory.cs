@@ -36,6 +36,8 @@ public sealed class MediWayFactory : WebApplicationFactory<Program>, IAsyncLifet
 
     public CapturingEmailSender Email { get; } = new();
 
+    public string ConnectionString => _db.GetConnectionString();
+
     public async Task InitializeAsync()
     {
         await _db.StartAsync();

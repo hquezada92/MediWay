@@ -225,7 +225,7 @@ the API (plus billing + admin); e2e smoke landed in Phase 9 (unit smoke still de
 
 ---
 
-## Phase 9 — Hardening & Delivery 🚧 (9a + security hardening done; audit/observability pending)
+## Phase 9 — Hardening & Delivery 🚧 (9a + security hardening + audit/retention done; observability/review pending)
 
 - ✅ 9a: integration test harness — new `backend/tests/MediWay.IntegrationTests` project
       (xunit + Shouldly, packages centrally managed): `MediWayFactory` boots the real API host
@@ -243,8 +243,17 @@ the API (plus billing + admin); e2e smoke landed in Phase 9 (unit smoke still de
       default outside Development via `RateLimiting:Enabled`); password policy tightened
       (RequireNonAlphanumeric = true); `/health` = liveness (no checks), `/ready` = readiness
       (DatabaseHealthCheck runs the DB connectivity check).
+- ✅ Audit logging (who did what, per tenant) & data-retention policy:
+      `audit_logs` table (migration `AddAuditLogs`) with EF global query filter + PostgreSQL RLS
+      (`ENABLE`/`FORCE` + `tenant_isolation`) + DB-level immutability (`REVOKE UPDATE` on
+      `mediway_app`); automatic PII-safe `SaveChanges` capture (changed property names only,
+      never values) + explicit `IAuditLogger` events (`Auth.LoginSucceeded/Failed`,
+      `Auth.TokenRefreshed`, `Auth.LoggedOut`, `User.Created`, `Document.Downloaded`);
+      read-only `GET /api/v1/audit-logs` (`TenantAdminOrAbove`, paged & filterable); opt-in
+      `AuditRetentionWorker` (default 7-year / 2,555-day window, disabled by default) + policy
+      documented in `docs/data-retention.md` and ADR-0013. Covered by unit (23/23) + integration
+      (14/14, incl. direct `mediway_app` RLS + immutability check) tests.
 - ⬜ Security review: encryption at rest/in transit, RLS verification, OWASP ASVS pass, pen-test checklist.
-- ⬜ Audit logging (who did what, per tenant), data-retention policy.
 - ⬜ Performance: query profiling, indexing, caching, pagination everywhere.
 - ⬜ Observability: structured logs, health/readiness, metrics, tracing (OpenTelemetry).
 - ⬜ Backups/DR for Postgres + MinIO; migration strategy; blue/green or rolling deploy.

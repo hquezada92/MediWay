@@ -2,6 +2,7 @@ using MediWay.Infrastructure.Persistence;
 using MediWay.Infrastructure.Security;
 using MediWay.Infrastructure.Storage;
 using MediWay.Modules.PatientFiles.Domain;
+using MediWay.SharedKernel.Audit;
 using MediWay.SharedKernel.Common.Paging;
 using MediWay.SharedKernel.Common.Results;
 using MediWay.SharedKernel.Cqrs;
@@ -96,12 +97,18 @@ public sealed class DownloadDocumentQueryHandler : IRequestHandler<DownloadDocum
     private readonly MediWayDbContext _db;
     private readonly IFileStorage _storage;
     private readonly IEncryptionService _encryption;
+    private readonly IAuditLogger _audit;
 
-    public DownloadDocumentQueryHandler(MediWayDbContext db, IFileStorage storage, IEncryptionService encryption)
+    public DownloadDocumentQueryHandler(
+        MediWayDbContext db,
+        IFileStorage storage,
+        IEncryptionService encryption,
+        IAuditLogger audit)
     {
         _db = db;
         _storage = storage;
         _encryption = encryption;
+        _audit = audit;
     }
 
     public async Task<Result<DocumentContent>> Handle(DownloadDocumentQuery request, CancellationToken cancellationToken)
@@ -118,6 +125,15 @@ public sealed class DownloadDocumentQueryHandler : IRequestHandler<DownloadDocum
         await cipherStream.CopyToAsync(memory, cancellationToken);
 
         var plaintext = _encryption.DecryptBytes(memory.ToArray());
+
+        // Record clinical document access without storing file names (which may contain patient PII).
+        await _audit.LogAsync(new AuditEvent(
+            Action: "Document.Downloaded",
+            EntityType: "Document",
+            EntityId: doc.Id.ToString(),
+            TenantId: doc.TenantId,
+            Details: $"patientFileId={doc.PatientFileId};contentType={doc.ContentType};sizeBytes={doc.SizeBytes}"),
+            cancellationToken);
 
         return Result.Success(new DocumentContent(plaintext, doc.ContentType, doc.FileName));
     }

@@ -20,6 +20,7 @@ using MediWay.Modules.Notifications.Endpoints;
 using MediWay.Modules.PatientFiles.Endpoints;
 using MediWay.Modules.Patients.Endpoints;
 using MediWay.Modules.Tenancy.Endpoints;
+using MediWay.SharedKernel.Audit;
 using MediWay.SharedKernel.Common;
 using MediWay.SharedKernel.Cqrs;
 using MediWay.SharedKernel.Domain;
@@ -43,6 +44,7 @@ builder.Services.AddHttpContextAccessor();
 // resolve the correct per-request values while allowing singleton consumers (e.g. the RLS interceptor).
 builder.Services.AddSingleton<ITenantContext, HttpContextTenantContext>();
 builder.Services.AddSingleton<ICurrentUser, HttpContextCurrentUser>();
+builder.Services.AddSingleton<IAuditRequestContext, HttpContextAuditRequestContext>();
 
 var moduleAssemblies = new ModuleAssemblies();
 builder.Services.AddSingleton<IModuleAssemblies>(moduleAssemblies);
@@ -198,6 +200,7 @@ app.MapAppointmentEndpoints();
 app.MapHistoryEndpoints();
 app.MapNotificationEndpoints();
 app.MapPaymentEndpoints();
+app.MapAuditLogEndpoints();
 
 app.MapGet("/", () => Results.Ok(new
 {

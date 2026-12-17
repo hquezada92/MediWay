@@ -3,6 +3,7 @@ using MediWay.Infrastructure.Identity;
 using MediWay.Infrastructure.Persistence;
 using MediWay.Modules.Identity.Domain;
 using MediWay.Modules.Identity.Services;
+using MediWay.SharedKernel.Audit;
 using MediWay.SharedKernel.Common.Results;
 using MediWay.SharedKernel.Cqrs;
 using MediWay.SharedKernel.Security;
@@ -28,17 +29,20 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, Result<A
     private readonly MediWayDbContext _db;
     private readonly IJwtTokenGenerator _tokens;
     private readonly JwtOptions _options;
+    private readonly IAuditLogger _audit;
 
     public LoginCommandHandler(
         UserManager<ApplicationUser> userManager,
         MediWayDbContext db,
         IJwtTokenGenerator tokens,
-        IOptions<JwtOptions> options)
+        IOptions<JwtOptions> options,
+        IAuditLogger audit)
     {
         _userManager = userManager;
         _db = db;
         _tokens = tokens;
         _options = options.Value;
+        _audit = audit;
     }
 
     public async Task<Result<AuthTokensResponse>> Handle(LoginCommand request, CancellationToken cancellationToken)
@@ -46,6 +50,15 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, Result<A
         var user = await _userManager.FindByEmailAsync(request.Request.Email);
         if (user is null || !user.IsActive)
         {
+            await _audit.LogAsync(new AuditEvent(
+                Action: "Auth.LoginFailed",
+                EntityType: "Auth",
+                EntityId: user?.Id.ToString(),
+                TenantId: user?.TenantId,
+                ActorUserId: user?.Id.ToString(),
+                ActorEmail: user?.Email,
+                Details: user is null ? "reason=unknown_account" : "reason=inactive_account"), cancellationToken);
+
             // Same message for unknown/inactive to avoid user enumeration.
             return Result.Failure<AuthTokensResponse>("invalid_credentials", "Invalid email or password.");
         }
@@ -53,6 +66,15 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, Result<A
         var passwordOk = await _userManager.CheckPasswordAsync(user, request.Request.Password);
         if (!passwordOk)
         {
+            await _audit.LogAsync(new AuditEvent(
+                Action: "Auth.LoginFailed",
+                EntityType: "Auth",
+                EntityId: user.Id.ToString(),
+                TenantId: user.TenantId,
+                ActorUserId: user.Id.ToString(),
+                ActorEmail: user.Email,
+                Details: "reason=invalid_password"), cancellationToken);
+
             return Result.Failure<AuthTokensResponse>("invalid_credentials", "Invalid email or password.");
         }
 
@@ -71,6 +93,14 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, Result<A
         };
         _db.Set<RefreshToken>().Add(refresh);
         await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.LogAsync(new AuditEvent(
+            Action: "Auth.LoginSucceeded",
+            EntityType: "Auth",
+            EntityId: user.Id.ToString(),
+            TenantId: user.TenantId,
+            ActorUserId: user.Id.ToString(),
+            ActorEmail: user.Email), cancellationToken);
 
         return Result.Success(new AuthTokensResponse(
             accessToken,

@@ -1,5 +1,6 @@
 using FluentValidation;
 using MediWay.Infrastructure.Identity;
+using MediWay.SharedKernel.Audit;
 using MediWay.SharedKernel.Common.Results;
 using MediWay.SharedKernel.Cqrs;
 using MediWay.SharedKernel.MultiTenancy;
@@ -28,11 +29,16 @@ public sealed class CreateUserCommandHandler : IRequestHandler<CreateUserCommand
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ITenantContext _tenantContext;
+    private readonly IAuditLogger _audit;
 
-    public CreateUserCommandHandler(UserManager<ApplicationUser> userManager, ITenantContext tenantContext)
+    public CreateUserCommandHandler(
+        UserManager<ApplicationUser> userManager,
+        ITenantContext tenantContext,
+        IAuditLogger audit)
     {
         _userManager = userManager;
         _tenantContext = tenantContext;
+        _audit = audit;
     }
 
     public async Task<Result<UserResponse>> Handle(CreateUserCommand request, CancellationToken cancellationToken)
@@ -62,6 +68,13 @@ public sealed class CreateUserCommandHandler : IRequestHandler<CreateUserCommand
         }
 
         await _userManager.AddToRoleAsync(user, request.Request.Role);
+
+        await _audit.LogAsync(new AuditEvent(
+            Action: "User.Created",
+            EntityType: "User",
+            EntityId: user.Id.ToString(),
+            TenantId: user.TenantId,
+            Details: $"role={request.Request.Role}"), cancellationToken);
 
         return Result.Success(new UserResponse(
             user.Id,

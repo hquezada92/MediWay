@@ -1,8 +1,10 @@
+using MediWay.Infrastructure.Audit;
 using MediWay.Infrastructure.Events;
 using MediWay.Infrastructure.Mail;
 using MediWay.Infrastructure.Persistence;
 using MediWay.Infrastructure.Security;
 using MediWay.Infrastructure.Storage;
+using MediWay.SharedKernel.Audit;
 using MediWay.SharedKernel.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -43,6 +45,11 @@ public static class DependencyInjection
 
             options.AddInterceptors(sp.GetRequiredService<TenantConnectionInterceptor>());
         });
+
+        // Audit logging + opt-in retention pruning.
+        services.Configure<AuditRetentionOptions>(configuration.GetSection(AuditRetentionOptions.SectionName));
+        services.AddScoped<IAuditLogger, AuditLogger>();
+        services.AddHostedService<AuditRetentionWorker>();
 
         return services;
     }
