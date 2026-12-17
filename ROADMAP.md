@@ -225,7 +225,7 @@ the API (plus billing + admin); e2e smoke landed in Phase 9 (unit smoke still de
 
 ---
 
-## Phase 9 — Hardening & Delivery 🚧 (9a + security hardening + audit/retention done; observability/review pending)
+## Phase 9 — Hardening & Delivery 🚧 (9a + security hardening + audit/retention + observability done; security review/perf/DR pending)
 
 - ✅ 9a: integration test harness — new `backend/tests/MediWay.IntegrationTests` project
       (xunit + Shouldly, packages centrally managed): `MediWayFactory` boots the real API host
@@ -255,7 +255,16 @@ the API (plus billing + admin); e2e smoke landed in Phase 9 (unit smoke still de
       (14/14, incl. direct `mediway_app` RLS + immutability check) tests.
 - ⬜ Security review: encryption at rest/in transit, RLS verification, OWASP ASVS pass, pen-test checklist.
 - ⬜ Performance: query profiling, indexing, caching, pagination everywhere.
-- ⬜ Observability: structured logs, health/readiness, metrics, tracing (OpenTelemetry).
+- ✅ Observability: structured logs, health/readiness, metrics, tracing (OpenTelemetry) —
+      native `MediWayTelemetry` (`ActivitySource` + `Meter`) + outermost CQRS
+      `TelemetryPipelineBehavior` (spans + request count/latency metrics + slow-request/failure
+      structured logs, zero PII); `CorrelationIdMiddleware` (sanitized `X-Correlation-ID` echoed
+      on responses, bound to `TraceIdentifier`, `ProblemDetails`, and `audit_logs.CorrelationId`);
+      `TenantTelemetryMiddleware` (opaque `TenantId`/`ActorUserId` scopes/tags); native JSON
+      console logs outside Development; structured JSON `/health` & `/ready` (`HealthCheckResponseWriter`);
+      OpenTelemetry tracing/metrics/logs in `MediWay.Api` (ASP.NET Core, HttpClient, Runtime,
+      `Npgsql`, `MediWay.Application`) with opt-in OTLP/Console exporters. Documented in
+      `docs/observability.md` + ADR-0014; covered by unit (26/26) + integration (18/18) tests.
 - ⬜ Backups/DR for Postgres + MinIO; migration strategy; blue/green or rolling deploy.
 - ⬜ Coverage gates; load tests; documentation (API + runbook).
 

@@ -36,6 +36,9 @@ using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Observability: structured JSON console logs (outside Dev) + OpenTelemetry tracing/metrics.
+builder.AddMediWayObservability();
+
 // ---------------------------------------------------------------------------
 // Cross-cutting services
 // ---------------------------------------------------------------------------
@@ -155,6 +158,7 @@ var app = builder.Build();
 // ---------------------------------------------------------------------------
 // Middleware pipeline
 // ---------------------------------------------------------------------------
+app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
 
 if (!app.Environment.IsDevelopment())
@@ -180,6 +184,7 @@ if (enableRateLimiting)
 
 app.UseCors(CorsPolicy);
 app.UseAuthentication();
+app.UseMiddleware<TenantTelemetryMiddleware>();
 app.UseAuthorization();
 
 // OpenAPI document + Scalar UI
@@ -187,8 +192,15 @@ app.MapOpenApi();
 app.MapScalarApiReference(options => options.WithTitle("MediWay API"));
 
 // Liveness: always healthy. Readiness: include the database check (tagged "ready").
-app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = static _ => false });
-app.MapHealthChecks("/ready");
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    Predicate = static _ => false,
+    ResponseWriter = HealthCheckResponseWriter.WriteJsonAsync,
+});
+app.MapHealthChecks("/ready", new HealthCheckOptions
+{
+    ResponseWriter = HealthCheckResponseWriter.WriteJsonAsync,
+});
 
 // Feature endpoints (modules)
 app.MapTenantEndpoints();

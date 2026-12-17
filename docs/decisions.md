@@ -142,6 +142,26 @@ violating tenant isolation.
 **Consequences:** Strong compliance posture with zero PII duplication in audit logs; operators
 retain explicit control over retention pruning and archival (see `docs/data-retention.md`).
 
+## ADR-0014 — Observability (Native Diagnostics + OpenTelemetry)
+
+**Context:** Production operations and performance profiling require correlated structured logs,
+distributed traces (HTTP → CQRS → PostgreSQL), latency/error metrics, and machine-readable
+health/readiness probes, without leaking medical PII or coupling modules to a vendor SDK.
+**Decision:**
+- Emit custom spans and metrics in `MediWay.SharedKernel` using native `ActivitySource` and `Meter`
+  (`MediWayTelemetry`) plus an outermost CQRS `TelemetryPipelineBehavior<,>` (zero third-party
+  logging/telemetry dependencies in SharedKernel or feature modules).
+- Wire **OpenTelemetry** only in the `MediWay.Api` host (ASP.NET Core, HttpClient, Runtime,
+  `Npgsql`, and `MediWay.Application` sources/meters) with opt-in OTLP (`Observability:OtlpEndpoint`)
+  and Console exporters, plus native `AddJsonConsole` outside Development.
+- Standardize request correlation via `CorrelationIdMiddleware` (`X-Correlation-ID`, sanitized
+  against log injection) shared across logs, `ProblemDetails`, and `audit_logs.CorrelationId`,
+  and enrich authenticated spans/scopes with opaque `TenantId`/`ActorUserId` UUIDs only.
+- Return structured JSON payloads from `/health` and `/ready` via `HealthCheckResponseWriter`.
+**Consequences:** Portable OTLP telemetry (Grafana/Jaeger/Datadog/Aspire) with zero overhead when
+no collector is configured, and strict PII isolation across all telemetry signals (see
+`docs/observability.md`).
+
 ---
 
 _Decision log for defaults not requiring a full ADR: file-scoped namespaces; Guid keys; versioned

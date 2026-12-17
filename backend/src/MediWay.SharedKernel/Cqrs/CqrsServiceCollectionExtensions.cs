@@ -32,7 +32,8 @@ public static class CqrsServiceCollectionExtensions
             }
         }
 
-        // Validation runs as the outermost behavior by default.
+        // Telemetry runs outermost so validation failures are also traced, timed, and counted.
+        services.AddScoped(typeof(IPipelineBehavior<,>), typeof(TelemetryPipelineBehavior<,>));
         services.AddScoped(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
         return services;

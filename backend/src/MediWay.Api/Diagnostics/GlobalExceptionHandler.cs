@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using FluentValidation;
 using MediWay.SharedKernel.Common.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
@@ -39,6 +40,8 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             Title = title,
             Detail = detail,
         };
+        problem.Extensions["correlationId"] = httpContext.TraceIdentifier;
+        problem.Extensions["traceId"] = Activity.Current?.Id ?? httpContext.TraceIdentifier;
 
         await httpContext.Response.WriteAsJsonAsync(problem, cancellationToken);
         return true;
