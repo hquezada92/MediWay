@@ -119,8 +119,12 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(MediWayPolicies.AppAdminOnly, p => p.RequireRole(MediWayRoles.AppAdmin));
     options.AddPolicy(MediWayPolicies.TenantAdminOrAbove,
         p => p.RequireRole(MediWayRoles.AppAdmin, MediWayRoles.TenantAdmin));
-    options.AddPolicy(MediWayPolicies.DoctorOrAbove,
+    options.AddPolicy(MediWayPolicies.UserManagement,
         p => p.RequireRole(MediWayRoles.AppAdmin, MediWayRoles.TenantAdmin, MediWayRoles.Doctor));
+    options.AddPolicy(MediWayPolicies.ClinicalStaff,
+        p => p.RequireRole(MediWayRoles.Doctor, MediWayRoles.Assistant));
+    options.AddPolicy(MediWayPolicies.DoctorOnly,
+        p => p.RequireRole(MediWayRoles.Doctor));
     options.AddPolicy(MediWayPolicies.AnyAuthenticated, p => p.RequireAuthenticatedUser());
 });
 

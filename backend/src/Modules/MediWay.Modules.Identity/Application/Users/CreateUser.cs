@@ -29,24 +29,51 @@ public sealed class CreateUserCommandHandler : IRequestHandler<CreateUserCommand
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUser _currentUser;
     private readonly IAuditLogger _audit;
 
     public CreateUserCommandHandler(
         UserManager<ApplicationUser> userManager,
         ITenantContext tenantContext,
+        ICurrentUser currentUser,
         IAuditLogger audit)
     {
         _userManager = userManager;
         _tenantContext = tenantContext;
+        _currentUser = currentUser;
         _audit = audit;
     }
 
     public async Task<Result<UserResponse>> Handle(CreateUserCommand request, CancellationToken cancellationToken)
     {
-        // Tenant admins can only create users in their own tenant; app admins may target a tenant.
-        var tenantId = _tenantContext.IgnoreTenantFilter
+        var requestedRole = request.Request.Role;
+        var isAppAdmin = _currentUser.IsInRole(MediWayRoles.AppAdmin);
+        var isTenantAdmin = _currentUser.IsInRole(MediWayRoles.TenantAdmin);
+        var isDoctor = _currentUser.IsInRole(MediWayRoles.Doctor);
+
+        var canAssignRole =
+            (isAppAdmin && requestedRole is MediWayRoles.TenantAdmin or MediWayRoles.Doctor or MediWayRoles.Assistant)
+            || (isTenantAdmin && requestedRole is MediWayRoles.Doctor or MediWayRoles.Assistant)
+            || (isDoctor && requestedRole is MediWayRoles.Assistant);
+
+        if (!canAssignRole)
+        {
+            return Result.Failure<UserResponse>(
+                "forbidden",
+                $"Your role is not permitted to create '{requestedRole}' accounts.");
+        }
+
+        // Only AppAdmin can target an explicit tenant; TenantAdmin and Doctor always create inside their own tenant.
+        var tenantId = isAppAdmin
             ? request.Request.TenantId
             : _tenantContext.TenantId;
+
+        if (tenantId is null)
+        {
+            return Result.Failure<UserResponse>(
+                "validation_error",
+                "A clinic tenant must be selected for this account.");
+        }
 
         var user = new ApplicationUser
         {

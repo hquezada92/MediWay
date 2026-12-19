@@ -15,7 +15,7 @@ public static class NotificationEndpoints
     public static IEndpointRouteBuilder MapNotificationEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/notifications")
-            .RequireAuthorization(MediWayPolicies.DoctorOrAbove)
+            .RequireAuthorization(MediWayPolicies.ClinicalStaff)
             .WithTags("Notifications");
 
         group.MapGet("/", async (Guid? appointmentId, int? page, int? pageSize, ISender sender, CancellationToken ct) =>

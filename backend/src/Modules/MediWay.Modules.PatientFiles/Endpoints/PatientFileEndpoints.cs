@@ -8,13 +8,13 @@ using Microsoft.AspNetCore.Routing;
 
 namespace MediWay.Modules.PatientFiles.Endpoints;
 
-/// <summary>Patient file + document endpoints. Tenant-scoped; doctor and above.</summary>
+/// <summary>Patient file + document endpoints. Tenant-scoped; clinical staff (Doctor &amp; Assistant); delete is Doctor only.</summary>
 public static class PatientFileEndpoints
 {
     public static IEndpointRouteBuilder MapPatientFileEndpoints(this IEndpointRouteBuilder app)
     {
         var files = app.MapGroup("/api/v1/patient-files")
-            .RequireAuthorization(MediWayPolicies.DoctorOrAbove)
+            .RequireAuthorization(MediWayPolicies.ClinicalStaff)
             .WithTags("Patient Files");
 
         files.MapPost("/", async (CreatePatientFileRequest request, ISender sender, CancellationToken ct) =>
@@ -44,8 +44,9 @@ public static class PatientFileEndpoints
 
         files.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             (await sender.SendAsync(new DeletePatientFileCommand(id), ct)).ToHttp())
+        .RequireAuthorization(MediWayPolicies.DoctorOnly)
         .WithName("DeletePatientFile")
-        .WithSummary("Logically delete a patient file");
+        .WithSummary("Logically delete a patient file (Doctor only)");
 
         // Documents
         files.MapPost("/{id:guid}/documents", async (Guid id, IFormFile file, Guid? appointmentId, ISender sender, CancellationToken ct) =>
@@ -69,7 +70,7 @@ public static class PatientFileEndpoints
         .WithSummary("List documents in a patient file");
 
         var documents = app.MapGroup("/api/v1/documents")
-            .RequireAuthorization(MediWayPolicies.DoctorOrAbove)
+            .RequireAuthorization(MediWayPolicies.ClinicalStaff)
             .WithTags("Documents");
 
         documents.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
@@ -98,8 +99,9 @@ public static class PatientFileEndpoints
 
         documents.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             (await sender.SendAsync(new DeleteDocumentCommand(id), ct)).ToHttp())
+        .RequireAuthorization(MediWayPolicies.DoctorOnly)
         .WithName("DeleteDocument")
-        .WithSummary("Logically delete a document and remove its blob");
+        .WithSummary("Logically delete a document and remove its blob (Doctor only)");
 
         return app;
     }

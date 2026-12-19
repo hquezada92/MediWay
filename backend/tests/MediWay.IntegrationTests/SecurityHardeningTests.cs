@@ -59,7 +59,7 @@ public class SecurityHardeningTests : IClassFixture<MediWayFactory>
     [Fact]
     public async Task Create_User_With_Strong_Password_Creates_User()
     {
-        var token = await LoginAsync("admin@mediway.local");
+        var token = await LoginAsync("admin@democlinic.local");
         using var authed = Authed(token);
 
         var response = await authed.PostAsJsonAsync("/api/v1/users", new

@@ -74,11 +74,16 @@ namespace MediWay.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OccurredAt");
+                    b.HasIndex("OccurredAt", "Id")
+                        .IsDescending();
 
-                    b.HasIndex("TenantId", "OccurredAt");
+                    b.HasIndex("TenantId", "Action", "OccurredAt")
+                        .IsDescending(false, false, true);
 
                     b.HasIndex("TenantId", "EntityType", "EntityId");
+
+                    b.HasIndex("TenantId", "OccurredAt", "Id")
+                        .IsDescending(false, true, true);
 
                     b.ToTable("audit_logs", (string)null);
                 });

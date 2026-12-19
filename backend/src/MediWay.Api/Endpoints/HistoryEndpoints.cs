@@ -6,13 +6,13 @@ using Microsoft.AspNetCore.Routing;
 
 namespace MediWay.Api.Endpoints;
 
-/// <summary>Appointment history read-model endpoints (doctor and above).</summary>
+/// <summary>Appointment history read-model endpoints (clinical staff: Doctor &amp; Assistant).</summary>
 public static class HistoryEndpoints
 {
     public static IEndpointRouteBuilder MapHistoryEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1")
-            .RequireAuthorization(MediWayPolicies.DoctorOrAbove)
+            .RequireAuthorization(MediWayPolicies.ClinicalStaff)
             .WithTags("History");
 
         group.MapGet("/patients/{patientId:guid}/history",

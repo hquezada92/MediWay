@@ -8,13 +8,13 @@ using Microsoft.AspNetCore.Routing;
 
 namespace MediWay.Modules.Identity.Endpoints;
 
-/// <summary>User management endpoints (tenant admin and above).</summary>
+/// <summary>User management endpoints (role-hierarchy enforced: AppAdmin, TenantAdmin, Doctor).</summary>
 public static class UserEndpoints
 {
     public static IEndpointRouteBuilder MapUserEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/users")
-            .RequireAuthorization(MediWayPolicies.TenantAdminOrAbove)
+            .RequireAuthorization(MediWayPolicies.UserManagement)
             .WithTags("Users");
 
         group.MapPost("/", async (CreateUserRequest request, ISender sender, CancellationToken ct) =>

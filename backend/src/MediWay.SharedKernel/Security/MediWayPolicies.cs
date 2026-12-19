@@ -6,14 +6,20 @@ namespace MediWay.SharedKernel.Security;
 /// </summary>
 public static class MediWayPolicies
 {
-    /// <summary>Application-level admin only (cross-tenant; manages tenants).</summary>
+    /// <summary>Application-level admin only (cross-tenant; manages tenants &amp; global templates).</summary>
     public const string AppAdminOnly = "app-admin-only";
 
-    /// <summary>App admin OR tenant admin (manages users/patients within a tenant).</summary>
+    /// <summary>App admin OR tenant admin (tenant setup, audit logs, template viewing).</summary>
     public const string TenantAdminOrAbove = "tenant-admin-or-above";
 
-    /// <summary>App admin, tenant admin, OR doctor (clinical features).</summary>
-    public const string DoctorOrAbove = "doctor-or-above";
+    /// <summary>Roles permitted to provision lower-tier accounts (AppAdmin, TenantAdmin, Doctor).</summary>
+    public const string UserManagement = "user-management";
+
+    /// <summary>Clinic care staff only (Doctor, Assistant) — excludes platform/tenant admins from PHI.</summary>
+    public const string ClinicalStaff = "clinical-staff";
+
+    /// <summary>Doctor only (prescriptions and destructive clinical record actions).</summary>
+    public const string DoctorOnly = "doctor-only";
 
     /// <summary>Any authenticated user.</summary>
     public const string AnyAuthenticated = "any-authenticated";

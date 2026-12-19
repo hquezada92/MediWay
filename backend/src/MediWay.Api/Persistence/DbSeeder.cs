@@ -18,6 +18,7 @@ public static class DbSeeder
     public const string AdminEmail = "admin@mediway.local";
     public const string TenantAdminEmail = "admin@democlinic.local";
     public const string DoctorEmail = "doctor@democlinic.local";
+    public const string AssistantEmail = "assistant@democlinic.local";
     public const string Doctor2Email = "doctor@secondclinic.local";
     private const string SeedPassword = "MediWay#Dev1";
 
@@ -56,10 +57,10 @@ public static class DbSeeder
             }
 
             await SeedTenantAsync(db, userManager, "demo-clinic", "Demo Clinic",
-                TenantAdminEmail, DoctorEmail, "Alice Demo", logger);
+                TenantAdminEmail, DoctorEmail, AssistantEmail, "Alice Demo", logger);
 
             await SeedTenantAsync(db, userManager, "second-clinic", "Second Clinic",
-                tenantAdminEmail: null, Doctor2Email, "Bob Second", logger);
+                tenantAdminEmail: null, Doctor2Email, assistantEmail: null, "Bob Second", logger);
 
             await SeedTemplatesAsync(db, logger);
         }
@@ -76,6 +77,7 @@ public static class DbSeeder
         string name,
         string? tenantAdminEmail,
         string doctorEmail,
+        string? assistantEmail,
         string patientName,
         ILogger logger)
     {
@@ -106,6 +108,13 @@ public static class DbSeeder
             var doc = NewUser(doctorEmail, $"{name} Doctor", tenant.Id);
             await userManager.CreateAsync(doc, SeedPassword);
             await userManager.AddToRoleAsync(doc, MediWayRoles.Doctor);
+        }
+
+        if (assistantEmail is not null && await userManager.FindByEmailAsync(assistantEmail) is null)
+        {
+            var asst = NewUser(assistantEmail, $"{name} Assistant", tenant.Id);
+            await userManager.CreateAsync(asst, SeedPassword);
+            await userManager.AddToRoleAsync(asst, MediWayRoles.Assistant);
         }
 
         // IgnoreQueryFilters: at seed time there is no ambient tenant, so the EF tenant filter

@@ -17,7 +17,7 @@ public static class PaymentEndpoints
         bool includeDevMockEndpoints = false)
     {
         var group = app.MapGroup("/api/v1/billing/payments")
-            .RequireAuthorization(MediWayPolicies.AnyAuthenticated)
+            .RequireAuthorization(MediWayPolicies.ClinicalStaff)
             .WithTags("Billing");
 
         group.MapPost("/", async (CreatePaymentRequest request, ISender sender, CancellationToken ct) =>

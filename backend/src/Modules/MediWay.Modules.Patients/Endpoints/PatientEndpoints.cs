@@ -8,13 +8,13 @@ using Microsoft.AspNetCore.Routing;
 
 namespace MediWay.Modules.Patients.Endpoints;
 
-/// <summary>Patient CRUD + search. Tenant-scoped; doctor and above.</summary>
+/// <summary>Patient CRUD + search. Tenant-scoped; clinical staff (Doctor &amp; Assistant); delete is Doctor only.</summary>
 public static class PatientEndpoints
 {
     public static IEndpointRouteBuilder MapPatientEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/patients")
-            .RequireAuthorization(MediWayPolicies.DoctorOrAbove)
+            .RequireAuthorization(MediWayPolicies.ClinicalStaff)
             .WithTags("Patients");
 
         group.MapPost("/", async (CreatePatientRequest request, ISender sender, CancellationToken ct) =>
@@ -56,8 +56,9 @@ public static class PatientEndpoints
 
         group.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             (await sender.SendAsync(new DeletePatientCommand(id), ct)).ToHttp())
+        .RequireAuthorization(MediWayPolicies.DoctorOnly)
         .WithName("DeletePatient")
-        .WithSummary("Logically delete a patient");
+        .WithSummary("Logically delete a patient (Doctor only)");
 
         return app;
     }

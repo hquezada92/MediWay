@@ -20,8 +20,13 @@ public sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         builder.Property(x => x.IpAddress).HasMaxLength(64);
         builder.Property(x => x.Details).HasMaxLength(1000);
 
-        builder.HasIndex(x => new { x.TenantId, x.OccurredAt });
+        // Keyset-aligned descending indexes for fast recent/paged queries at high row volume.
+        builder.HasIndex(x => new { x.TenantId, x.OccurredAt, x.Id })
+            .IsDescending(false, true, true);
+        builder.HasIndex(x => new { x.OccurredAt, x.Id })
+            .IsDescending(true, true);
+        builder.HasIndex(x => new { x.TenantId, x.Action, x.OccurredAt })
+            .IsDescending(false, false, true);
         builder.HasIndex(x => new { x.TenantId, x.EntityType, x.EntityId });
-        builder.HasIndex(x => x.OccurredAt);
     }
 }

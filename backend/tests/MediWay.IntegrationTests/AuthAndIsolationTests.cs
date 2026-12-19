@@ -105,4 +105,91 @@ public class AuthAndIsolationTests : IClassFixture<MediWayFactory>
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
     }
+
+    [Fact]
+    public async Task Admins_Are_Blocked_From_Clinical_Phi_Endpoints()
+    {
+        foreach (var email in new[] { "admin@mediway.local", "admin@democlinic.local" })
+        {
+            var token = await LoginAsync(email);
+            using var client = Authed(token);
+
+            (await client.GetAsync("/api/v1/patients")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            (await client.GetAsync("/api/v1/appointments")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            (await client.GetAsync("/api/v1/patient-files")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            (await client.GetAsync("/api/v1/billing/payments")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            (await client.GetAsync("/api/v1/notifications")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        }
+    }
+
+    [Fact]
+    public async Task Assistant_Can_Access_Clinical_Endpoints_But_Cannot_Delete_Prescribe_Or_Manage_Users()
+    {
+        var assistantToken = await LoginAsync("assistant@democlinic.local");
+        using var assistantClient = Authed(assistantToken);
+
+        var patientsResp = await assistantClient.GetAsync("/api/v1/patients");
+        patientsResp.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var patients = await patientsResp.Content.ReadFromJsonAsync<Paged<PatientDto>>();
+        var patientId = patients!.Items[0].Id;
+
+        (await assistantClient.GetAsync("/api/v1/appointments")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await assistantClient.GetAsync("/api/v1/patient-files")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await assistantClient.GetAsync("/api/v1/billing/payments")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await assistantClient.GetAsync("/api/v1/notifications")).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // Restricted to Doctor / admins:
+        (await assistantClient.DeleteAsync($"/api/v1/patients/{patientId}")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await assistantClient.GetAsync("/api/v1/users")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await assistantClient.GetAsync("/api/v1/audit-logs")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        // Schedule an appointment as assistant, then verify prescribing is forbidden:
+        var apptResp = await assistantClient.PostAsJsonAsync("/api/v1/appointments", new
+        {
+            patientId,
+            scheduledAt = DateTimeOffset.UtcNow.AddDays(3),
+            durationMinutes = 30,
+            reason = "assistant scheduled",
+        });
+        apptResp.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var createdAppt = await apptResp.Content.ReadFromJsonAsync<PatientDto>();
+        var rxResp = await assistantClient.PostAsJsonAsync($"/api/v1/appointments/{createdAppt!.Id}/prescriptions", new
+        {
+            title = "Blocked Rx",
+            items = new[] { new { medication = "Ibuprofen" } },
+        });
+        rxResp.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task User_Creation_Enforces_Role_Hierarchy()
+    {
+        // Doctor can create Assistant, cannot create Doctor or TenantAdmin.
+        var doctorClient = Authed(await LoginAsync("doctor@democlinic.local"));
+        (await doctorClient.PostAsJsonAsync("/api/v1/users", new
+        {
+            email = $"asst-{Guid.NewGuid():N}@democlinic.local",
+            password = "Password#1",
+            displayName = "Clinic Assistant",
+            role = "Assistant",
+        })).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        (await doctorClient.PostAsJsonAsync("/api/v1/users", new
+        {
+            email = $"doc-{Guid.NewGuid():N}@democlinic.local",
+            password = "Password#1",
+            displayName = "Escalated Doctor",
+            role = "Doctor",
+        })).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        // TenantAdmin cannot create another TenantAdmin.
+        var tenantAdminClient = Authed(await LoginAsync("admin@democlinic.local"));
+        (await tenantAdminClient.PostAsJsonAsync("/api/v1/users", new
+        {
+            email = $"ta-{Guid.NewGuid():N}@democlinic.local",
+            password = "Password#1",
+            displayName = "Escalated Admin",
+            role = "TenantAdmin",
+        })).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
 }

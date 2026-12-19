@@ -8,13 +8,13 @@ using Microsoft.AspNetCore.Routing;
 
 namespace MediWay.Modules.Appointments.Endpoints;
 
-/// <summary>Appointment scheduling, lifecycle, prescriptions. Tenant-scoped; doctor and above.</summary>
+/// <summary>Appointment scheduling, lifecycle, prescriptions. Tenant-scoped; clinical staff (prescriptions are Doctor only).</summary>
 public static class AppointmentEndpoints
 {
     public static IEndpointRouteBuilder MapAppointmentEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/appointments")
-            .RequireAuthorization(MediWayPolicies.DoctorOrAbove)
+            .RequireAuthorization(MediWayPolicies.ClinicalStaff)
             .WithTags("Appointments");
 
         group.MapPost("/", async (CreateAppointmentRequest request, ISender sender, CancellationToken ct) =>
@@ -65,8 +65,9 @@ public static class AppointmentEndpoints
                 ? Results.Created($"/api/v1/appointments/{id}/prescriptions/{result.Value!.Id}", result.Value)
                 : result.ToHttp();
         })
+        .RequireAuthorization(MediWayPolicies.DoctorOnly)
         .WithName("AddPrescription")
-        .WithSummary("Generate a prescription attached to the appointment");
+        .WithSummary("Generate a prescription attached to the appointment (Doctor only)");
 
         group.MapGet("/{id:guid}/prescriptions", async (Guid id, ISender sender, CancellationToken ct) =>
             (await sender.SendAsync(new ListPrescriptionsQuery(id), ct)).ToHttp())

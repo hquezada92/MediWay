@@ -377,4 +377,47 @@ public class AuditLoggingTests : IClassFixture<MediWayFactory>
             }
         }
     }
+
+    private sealed record CursorAuditPage(
+        List<AuditLogDto> Items,
+        int Page,
+        int PageSize,
+        int TotalCount,
+        bool HasPrevious,
+        bool HasNext,
+        string? NextCursor);
+
+    [Fact]
+    public async Task AuditLogs_Supports_Keyset_Cursor_IncludeTotal_False_And_PlatformOnly()
+    {
+        // Generate several logins across AppAdmin (platform) and Doctor (Demo Clinic).
+        var adminToken = await LoginAsync("admin@mediway.local");
+        await LoginAsync("doctor@democlinic.local");
+        await LoginAsync("admin@mediway.local");
+        using var adminClient = Authed(adminToken);
+
+        // Keyset page 1 with includeTotal=false skips COUNT(*) (totalCount = -1).
+        var page1 = await adminClient.GetFromJsonAsync<CursorAuditPage>(
+            "/api/v1/audit-logs?pageSize=2&includeTotal=false");
+        page1.ShouldNotBeNull();
+        page1.Items.Count.ShouldBe(2);
+        page1.TotalCount.ShouldBe(-1);
+        page1.HasNext.ShouldBeTrue();
+        page1.NextCursor.ShouldNotBeNullOrWhiteSpace();
+
+        // Keyset page 2 should return non-overlapping older rows.
+        var page2 = await adminClient.GetFromJsonAsync<CursorAuditPage>(
+            $"/api/v1/audit-logs?pageSize=2&includeTotal=false&cursor={Uri.EscapeDataString(page1.NextCursor!)}");
+        page2.ShouldNotBeNull();
+        page2.Items.ShouldNotBeEmpty();
+        page2.Items.Select(x => x.Id).ShouldNotContain(page1.Items[0].Id);
+        page2.Items.Select(x => x.Id).ShouldNotContain(page1.Items[1].Id);
+
+        // platformOnly=true returns only platform-level events (TenantId == null).
+        var platformOnly = await adminClient.GetFromJsonAsync<CursorAuditPage>(
+            "/api/v1/audit-logs?platformOnly=true&pageSize=10&includeTotal=false");
+        platformOnly.ShouldNotBeNull();
+        platformOnly.Items.ShouldNotBeEmpty();
+        platformOnly.Items.ShouldAllBe(x => x.TenantId == null);
+    }
 }
