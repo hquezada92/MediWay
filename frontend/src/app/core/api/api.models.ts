@@ -198,3 +198,22 @@ export interface User {
   roles: string[];
   isActive: boolean;
 }
+
+export interface AuditLogItem {
+  id: string;
+  tenantId?: string | null;
+  occurredAt: string;
+  actorUserId?: string | null;
+  actorEmail?: string | null;
+  action: string;
+  entityType: string;
+  entityId?: string | null;
+  changedFields?: string | null;
+  correlationId?: string | null;
+  ipAddress?: string | null;
+  details?: string | null;
+}
+
+export interface AuditLogPage extends PagedResult<AuditLogItem> {
+  nextCursor?: string | null;
+}

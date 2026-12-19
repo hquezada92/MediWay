@@ -1,107 +1,182 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { FormArray, FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Component, ElementRef, OnInit, inject, signal } from '@angular/core';
+import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Patient } from '../../core/api/api.models';
 import { AppointmentsService } from '../../core/api/appointments.service';
 import { PatientsService } from '../../core/api/patients.service';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { HasUnsavedChanges } from '../../shared/guards/unsaved-changes.guard';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { ToastService } from '../../shared/ui/toast.service';
 
 @Component({
   selector: 'app-appointment-form',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe],
+  host: {
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+  },
   template: `
-    <main class="content">
-      <div class="row">
-        <h1>Schedule appointment</h1>
-        <span class="spacer"></span>
-        <a class="btn" routerLink="/appointments">Back</a>
+    <main class="page page-narrow">
+      <div class="page-header">
+        <div class="page-heading">
+          <h1>{{ 'apptForm.title' | t }}</h1>
+          <p class="page-subtitle">{{ 'apptForm.subtitle' | t }}</p>
+        </div>
+        <div class="page-actions">
+          <a class="btn" routerLink="/appointments">{{ 'apptForm.back' | t }}</a>
+        </div>
       </div>
 
-      <form class="card" [formGroup]="form" (ngSubmit)="submit()">
-        <div class="grid">
-          <label>Patient
-            <select formControlName="patientId">
-              <option value="">Select…</option>
+      <form class="surface surface-pad" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <div class="form-grid-3">
+          <div class="field">
+            <label for="af-patient">{{ 'common.patient' | t }}</label>
+            <select
+              id="af-patient"
+              formControlName="patientId"
+              [attr.aria-invalid]="isInvalid('patientId') ? 'true' : null">
+              <option value="">{{ 'common.selectPatient' | t }}</option>
               @for (p of patients(); track p.id) {
                 <option [value]="p.id">{{ p.lastName }}, {{ p.firstName }}</option>
               }
             </select>
-          </label>
-          <label>When
-            <input type="datetime-local" formControlName="when" />
-          </label>
-          <label>Duration (min)
-            <input type="number" formControlName="durationMinutes" min="5" max="480" />
-          </label>
+            @if (isInvalid('patientId')) {
+              <span class="field-error" role="alert">{{ 'apptForm.patientRequired' | t }}</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="af-when">{{ 'apptForm.when' | t }}</label>
+            <input
+              id="af-when"
+              type="datetime-local"
+              formControlName="when"
+              [attr.aria-invalid]="isInvalid('when') ? 'true' : null" />
+            @if (isInvalid('when')) {
+              <span class="field-error" role="alert">{{ 'apptForm.whenRequired' | t }}</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="af-duration">{{ 'apptForm.duration' | t }}</label>
+            <input
+              id="af-duration"
+              type="number"
+              inputmode="numeric"
+              formControlName="durationMinutes"
+              min="5"
+              max="480"
+              [attr.aria-invalid]="isInvalid('durationMinutes') ? 'true' : null" />
+            @if (isInvalid('durationMinutes')) {
+              <span class="field-error" role="alert">{{ 'apptForm.durationInvalid' | t }}</span>
+            }
+          </div>
         </div>
 
-        <label>Reason
-          <input formControlName="reason" placeholder="Consultation reason" />
-        </label>
+        <div class="field">
+          <label for="af-reason">{{ 'apptForm.reason' | t }}</label>
+          <input id="af-reason" formControlName="reason" [placeholder]="'apptForm.reasonPlaceholder' | t" />
+        </div>
 
-        <div formArrayName="tests" class="tests">
+        <div formArrayName="tests" class="tests-section">
           <div class="row">
-            <strong>Required tests</strong>
+            <div>
+              <h2>{{ 'apptForm.testsTitle' | t }}</h2>
+              <p class="muted small">{{ 'apptForm.testsHint' | t }}</p>
+            </div>
             <span class="spacer"></span>
-            <button type="button" class="btn small" (click)="addTest()">+ Add test</button>
+            <button type="button" class="btn btn-sm" (click)="addTest()">{{ 'apptForm.addTest' | t }}</button>
           </div>
+
           @for (t of tests.controls; track $index; let i = $index) {
-            <div class="row" [formGroupName]="i">
-              <input formControlName="testName" placeholder="Test name" />
-              <input formControlName="notes" placeholder="Notes (optional)" />
-              <button type="button" class="btn small danger" (click)="removeTest(i)">✕</button>
+            <div class="test-row" [formGroupName]="i">
+              <div class="field">
+                <label [for]="'af-test-name-' + i" class="sr-only">{{ 'apptForm.testsTitle' | t }}</label>
+                <input [id]="'af-test-name-' + i" formControlName="testName" [placeholder]="'apptForm.testNamePlaceholder' | t" />
+              </div>
+              <div class="field">
+                <label [for]="'af-test-notes-' + i" class="sr-only">{{ 'apptForm.testsHint' | t }}</label>
+                <input [id]="'af-test-notes-' + i" formControlName="notes" [placeholder]="'apptForm.testNotesPlaceholder' | t" />
+              </div>
+              <button
+                type="button"
+                class="btn btn-sm btn-danger"
+                (click)="removeTest(i)"
+                [attr.aria-label]="'apptForm.removeTest' | t: { index: i + 1 }">
+                &times;
+              </button>
             </div>
           }
         </div>
 
         @if (error()) {
-          <p class="error">{{ error() }}</p>
+          <p class="alert-error" role="alert" aria-live="polite">{{ error() }}</p>
         }
 
-        <div class="row">
+        <div class="row form-footer">
+          <a class="btn" routerLink="/appointments">{{ 'common.cancel' | t }}</a>
           <span class="spacer"></span>
-          <button type="submit" class="btn primary" [disabled]="form.invalid || saving()">
-            {{ saving() ? 'Saving…' : 'Schedule' }}
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            {{ (saving() ? 'apptForm.scheduling' : 'apptForm.title') | t }}
           </button>
         </div>
       </form>
     </main>
   `,
   styles: `
-    .content { max-width: 42rem; margin: 2rem auto; padding: 0 1rem; display: grid; gap: 1rem; }
-    .row { display: flex; align-items: center; gap: .6rem; }
-    .spacer { flex: 1; }
-    .card { background: #fff; border-radius: 12px; padding: 1.4rem; box-shadow: 0 4px 14px rgb(0 0 0 / .08); display: grid; gap: 1rem; }
-    .grid { display: grid; grid-template-columns: 1.4fr 1fr .7fr; gap: .9rem; }
-    label { display: grid; gap: .35rem; font-weight: 600; font-size: .88rem; color: #334155; }
-    input, select { padding: .5rem .7rem; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
-    .tests { display: grid; gap: .6rem; }
-    .tests input { flex: 1; }
-    .btn { padding: .5rem 1rem; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font: inherit; text-decoration: none; color: #0f172a; }
-    .btn.primary { background: #0f766e; border-color: #0f766e; color: #fff; font-weight: 600; }
-    .btn.small { padding: .25rem .6rem; font-size: .82rem; }
-    .btn.danger { color: #b91c1c; border-color: #fecaca; }
-    .btn:disabled { opacity: .6; cursor: not-allowed; }
-    .error { color: #b91c1c; margin: 0; }
-    h1 { margin: 0; }
+    .tests-section {
+      padding-top: 0.9rem;
+      border-top: 1px solid var(--border-subtle);
+      display: grid;
+      gap: 0.7rem;
+    }
+
+    .test-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 0.6rem;
+      align-items: center;
+    }
+
+    .test-row .btn {
+      height: 2.45rem;
+      min-width: 2.45rem;
+    }
+
+    .form-footer {
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    @media (max-width: 720px) {
+      .test-row {
+        grid-template-columns: 1fr;
+      }
+    }
   `,
 })
-export class AppointmentForm implements OnInit {
+export class AppointmentForm implements OnInit, HasUnsavedChanges {
   private readonly fb = inject(FormBuilder);
   private readonly appointments = inject(AppointmentsService);
   private readonly patientsSvc = inject(PatientsService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nService);
+  private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
 
   patients = signal<Patient[]>([]);
   saving = signal(false);
   error = signal('');
+  private savedSuccessfully = false;
 
   form = this.fb.nonNullable.group({
-    patientId: [''],
-    when: [''],
-    durationMinutes: [30],
+    patientId: ['', [Validators.required]],
+    when: ['', [Validators.required]],
+    durationMinutes: [30, [Validators.required, Validators.min(5), Validators.max(480)]],
     reason: [''],
-    tests: this.fb.array<any>([]),
+    tests: this.fb.array([]),
   });
 
   get tests(): FormArray {
@@ -109,7 +184,36 @@ export class AppointmentForm implements OnInit {
   }
 
   ngOnInit(): void {
-    this.patientsSvc.list({ pageSize: 100 }).subscribe((r) => this.patients.set(r.items));
+    const qp = this.route.snapshot.queryParamMap;
+    const prefillDate = qp.get('date');
+    const prefillPatient = qp.get('patientId');
+    if (prefillDate && /^\d{4}-\d{2}-\d{2}$/.test(prefillDate)) {
+      this.form.controls.when.setValue(`${prefillDate}T09:00`);
+    }
+    if (prefillPatient) {
+      this.form.controls.patientId.setValue(prefillPatient);
+    }
+    this.form.markAsPristine();
+
+    this.patientsSvc.list({ pageSize: 100 }).subscribe({
+      next: (r) => this.patients.set(r.items),
+      error: () => this.error.set(this.i18n.t('apptForm.patientsLoadError')),
+    });
+  }
+
+  isInvalid(controlName: 'patientId' | 'when' | 'durationMinutes'): boolean {
+    const c = this.form.controls[controlName];
+    return c.invalid && c.touched;
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.form.dirty && !this.savedSuccessfully;
+  }
+
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+    }
   }
 
   addTest(): void {
@@ -121,32 +225,40 @@ export class AppointmentForm implements OnInit {
   }
 
   submit(): void {
-    if (this.form.invalid || !this.form.value.patientId || !this.form.value.when) {
+    if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.error.set('Patient and date/time are required.');
+      const firstInvalid = this.hostEl.nativeElement.querySelector<HTMLElement>(
+        'input.ng-invalid, select.ng-invalid, textarea.ng-invalid',
+      );
+      firstInvalid?.focus();
       return;
     }
+
     this.saving.set(true);
     this.error.set('');
     const v = this.form.getRawValue();
     const rawTests = (v.tests ?? []) as { testName: string; notes: string }[];
     const tests = rawTests
       .filter((t) => t.testName?.trim())
-      .map((t) => ({ testName: t.testName.trim(), notes: t.notes || null }));
+      .map((t) => ({ testName: t.testName.trim(), notes: t.notes?.trim() || null }));
 
     this.appointments
       .create({
         patientId: v.patientId,
         scheduledAt: new Date(v.when).toISOString(),
         durationMinutes: v.durationMinutes,
-        reason: v.reason || null,
+        reason: v.reason.trim() || null,
         tests: tests.length ? tests : null,
       })
       .subscribe({
-        next: (a) => void this.router.navigate(['/appointments', a.id]),
+        next: (a) => {
+          this.savedSuccessfully = true;
+          this.toast.success(this.i18n.t('apptForm.scheduledToast'));
+          void this.router.navigate(['/appointments', a.id]);
+        },
         error: (err) => {
           this.saving.set(false);
-          this.error.set(err?.error?.detail ?? err?.error?.errors?.[0]?.message ?? 'Save failed.');
+          this.error.set(err?.error?.detail ?? err?.error?.errors?.[0]?.message ?? this.i18n.t('apptForm.saveError'));
         },
       });
   }

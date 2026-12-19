@@ -1,136 +1,280 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { Component, ElementRef, OnInit, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Appointment, Prescription } from '../../core/api/api.models';
 import { AppointmentsService } from '../../core/api/appointments.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { ClinicalDatePipe } from '../../shared/pipes/clinical-format.pipe';
+import { StatusLabelPipe, TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { DialogService } from '../../shared/ui/dialog.service';
+import { ToastService } from '../../shared/ui/toast.service';
 
 @Component({
   selector: 'app-appointment-detail',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, ClinicalDatePipe, TranslatePipe, StatusLabelPipe],
   template: `
-    <main class="content">
-      <div class="row">
-        <h1>Appointment</h1>
-        @if (appt()) {
-          <span class="badge" [class]="'badge-' + appt()!.status.toLowerCase()">{{ appt()!.status }}</span>
-        }
-        <span class="spacer"></span>
-        <a class="btn" routerLink="/appointments">Back</a>
+    <main class="page page-narrow">
+      <div class="page-header">
+        <div class="page-heading">
+          <div class="row">
+            <h1>{{ 'apptDetail.title' | t }}</h1>
+            @if (appt(); as a) {
+              <span class="badge" [class]="'badge-' + a.status.toLowerCase()">{{ a.status | statusLabel }}</span>
+            }
+          </div>
+          @if (appt(); as a) {
+            <p class="page-subtitle num">{{ a.scheduledAt | clinicalDate }} · {{ a.durationMinutes }}&nbsp;min</p>
+          }
+        </div>
+        <div class="page-actions">
+          @if (appt(); as a) {
+            <a class="btn" [routerLink]="['/history']" [queryParams]="{ patientId: a.patientId, appointmentId: a.id }">
+              {{ 'apptDetail.patientHistory' | t }}
+            </a>
+          }
+          <a class="btn" routerLink="/appointments">{{ 'apptDetail.back' | t }}</a>
+        </div>
       </div>
 
+      @if (error()) {
+        <p class="alert-error" role="alert" aria-live="polite">{{ error() }}</p>
+      }
+
       @if (appt(); as a) {
-        <div class="card">
-          <dl>
-            <dt>When</dt><dd>{{ fmt(a.scheduledAt) }} ({{ a.durationMinutes }} min)</dd>
-            <dt>Reason</dt><dd>{{ a.reason ?? '—' }}</dd>
+        <section class="surface surface-pad" aria-label="Appointment summary">
+          <dl class="detail-dl">
+            <dt>{{ 'apptDetail.scheduled' | t }}</dt>
+            <dd class="num">{{ a.scheduledAt | clinicalDate }} ({{ a.durationMinutes }}&nbsp;min)</dd>
+            <dt>{{ 'common.reason' | t }}</dt>
+            <dd>{{ a.reason ?? '—' }}</dd>
             @if (a.previousScheduledAt) {
-              <dt>Rescheduled from</dt><dd>{{ fmt(a.previousScheduledAt) }}</dd>
+              <dt>{{ 'apptDetail.rescheduledFrom' | t }}</dt>
+              <dd class="num">{{ a.previousScheduledAt | clinicalDate }}</dd>
             }
             @if (a.cancelReason) {
-              <dt>Cancel reason</dt><dd>{{ a.cancelReason }}</dd>
+              <dt>{{ 'apptDetail.cancelReason' | t }}</dt>
+              <dd>{{ a.cancelReason }}</dd>
             }
           </dl>
 
           @if (a.status === 'Scheduled') {
-            <div class="row actions">
-              <button class="btn" (click)="reschedule(a)">Reschedule</button>
-              <button class="btn" (click)="complete(a)">Complete</button>
-              <button class="btn" (click)="scheduleNext(a)">Schedule next</button>
-              <button class="btn danger" (click)="cancel(a)">Cancel</button>
+            <div class="row action-bar">
+              <button type="button" class="btn" (click)="reschedule(a)">{{ 'apptDetail.reschedule' | t }}</button>
+              <button type="button" class="btn" (click)="complete(a)">{{ 'appts.complete' | t }}</button>
+              <button type="button" class="btn" (click)="scheduleNext(a)">{{ 'apptDetail.scheduleFollowUp' | t }}</button>
+              <span class="spacer"></span>
+              <button type="button" class="btn btn-danger" (click)="cancel(a)">{{ 'apptDetail.cancelAppointment' | t }}</button>
             </div>
           }
-        </div>
+        </section>
 
-        <div class="card">
-          <h2>Required tests</h2>
+        <section class="surface surface-pad" aria-labelledby="tests-heading">
+          <h2 id="tests-heading">{{ 'apptDetail.requiredTests' | t }}</h2>
           @if (a.tests.length) {
-            <ul>
+            <ul class="clean-list">
               @for (t of a.tests; track t.id) {
-                <li>{{ t.testName }} {{ t.notes ? '— ' + t.notes : '' }} {{ t.isCompleted ? '✓' : '' }}</li>
+                <li class="list-row">
+                  <span>
+                    <strong>{{ t.testName }}</strong>
+                    @if (t.notes) {
+                      <span class="muted"> — {{ t.notes }}</span>
+                    }
+                  </span>
+                  <span class="badge" [class]="t.isCompleted ? 'badge-completed' : 'badge-pending'">
+                    {{ (t.isCompleted ? 'status.completed' : 'status.pending') | t }}
+                  </span>
+                </li>
               }
             </ul>
           } @else {
-            <p class="muted">No required tests.</p>
+            <p class="muted small">{{ 'apptDetail.noTests' | t }}</p>
           }
-        </div>
+        </section>
 
-        <div class="card">
-          <h2>Prescriptions</h2>
+        <section class="surface surface-pad" aria-labelledby="rx-heading">
+          <h2 id="rx-heading">{{ 'apptDetail.prescriptions' | t }}</h2>
+
           @for (rx of prescriptions(); track rx.id) {
-            <div class="rx">
-              <strong>{{ rx.title }}</strong>
-              <span class="muted"> · {{ rx.items.length }} item(s)</span>
+            <article class="rx-block">
+              <div class="row">
+                <strong>{{ rx.title }}</strong>
+                <span class="muted small num">
+                  {{ rx.items.length === 1 ? ('apptDetail.medSingle' | t) : ('apptDetail.medMany' | t: { count: rx.items.length }) }}
+                </span>
+              </div>
               @if (rx.instructions) {
-                <p class="muted">{{ rx.instructions }}</p>
+                <p class="muted small">{{ rx.instructions }}</p>
               }
-              <ul>
+              <ul class="med-list">
                 @for (i of rx.items; track i.id) {
-                  <li>{{ i.medication }} {{ i.dosage ?? '' }} {{ i.frequency ?? '' }} {{ i.duration ?? '' }}</li>
+                  <li>
+                    <strong>{{ i.medication }}</strong>
+                    @if (i.dosage) { · {{ i.dosage }} }
+                    @if (i.frequency) { · {{ i.frequency }} }
+                    @if (i.duration) { · {{ i.duration }} }
+                  </li>
                 }
               </ul>
-            </div>
+            </article>
           } @empty {
-            <p class="muted">No prescriptions yet.</p>
+            <p class="muted small">{{ 'apptDetail.noPrescriptions' | t }}</p>
           }
 
-          <form [formGroup]="rxForm" (ngSubmit)="addPrescription(a)" class="rxform">
-            <div class="row">
-              <input formControlName="title" placeholder="Prescription title" />
-              <input formControlName="instructions" placeholder="Instructions (optional)" />
-            </div>
-            <div class="row">
-              <input formControlName="medication" placeholder="Medication" />
-              <input formControlName="dosage" placeholder="Dosage" />
-              <input formControlName="frequency" placeholder="Frequency" />
-              <button type="submit" class="btn small primary" [disabled]="rxForm.invalid">Add prescription</button>
-            </div>
-          </form>
+          @if (auth.hasRole('Doctor')) {
+            <form [formGroup]="rxForm" (ngSubmit)="addPrescription(a)" class="rx-form" novalidate>
+              <h3>{{ 'apptDetail.addRx' | t }}</h3>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="rx-title">{{ 'apptDetail.rxTitle' | t }}</label>
+                  <input
+                    id="rx-title"
+                    formControlName="title"
+                    [placeholder]="'apptDetail.rxTitlePlaceholder' | t"
+                    [attr.aria-invalid]="rxInvalid('title') ? 'true' : null" />
+                  @if (rxInvalid('title')) {
+                    <span class="field-error" role="alert">{{ 'apptDetail.rxTitleRequired' | t }}</span>
+                  }
+                </div>
+                <div class="field">
+                  <label for="rx-instructions">{{ 'apptDetail.rxInstructions' | t }}</label>
+                  <input id="rx-instructions" formControlName="instructions" [placeholder]="'apptDetail.rxInstructionsPlaceholder' | t" />
+                </div>
+              </div>
+              <div class="form-grid-3">
+                <div class="field">
+                  <label for="rx-med">{{ 'apptDetail.rxMedication' | t }}</label>
+                  <input
+                    id="rx-med"
+                    formControlName="medication"
+                    [placeholder]="'apptDetail.rxMedicationPlaceholder' | t"
+                    [attr.aria-invalid]="rxInvalid('medication') ? 'true' : null" />
+                  @if (rxInvalid('medication')) {
+                    <span class="field-error" role="alert">{{ 'apptDetail.rxMedicationRequired' | t }}</span>
+                  }
+                </div>
+                <div class="field">
+                  <label for="rx-dosage">{{ 'apptDetail.rxDosage' | t }}</label>
+                  <input id="rx-dosage" formControlName="dosage" [placeholder]="'apptDetail.rxDosagePlaceholder' | t" />
+                </div>
+                <div class="field">
+                  <label for="rx-freq">{{ 'apptDetail.rxFrequency' | t }}</label>
+                  <input id="rx-freq" formControlName="frequency" [placeholder]="'apptDetail.rxFrequencyPlaceholder' | t" />
+                </div>
+              </div>
+              <div class="row">
+                <span class="spacer"></span>
+                <button type="submit" class="btn btn-primary btn-sm" [disabled]="savingRx()">
+                  {{ (savingRx() ? 'apptDetail.addingRx' : 'apptDetail.addRx') | t }}
+                </button>
+              </div>
+            </form>
+          }
+        </section>
+      } @else if (!error()) {
+        <div class="surface surface-pad">
+          <p class="muted">{{ 'apptDetail.loading' | t }}</p>
         </div>
-      } @else {
-        <p class="muted">Loading…</p>
       }
     </main>
   `,
   styles: `
-    .content { max-width: 46rem; margin: 2rem auto; padding: 0 1rem; display: grid; gap: 1rem; }
-    .row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
-    .spacer { flex: 1; }
-    .card { background: #fff; border-radius: 12px; padding: 1.2rem 1.4rem; box-shadow: 0 4px 14px rgb(0 0 0 / .08); display: grid; gap: .8rem; }
-    dl { display: grid; grid-template-columns: auto 1fr; gap: .3rem 1rem; margin: 0; }
-    dt { font-weight: 600; color: #475569; }
-    dd { margin: 0; }
-    .actions { justify-content: flex-start; }
-    .btn { padding: .45rem .9rem; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font: inherit; text-decoration: none; color: #0f172a; }
-    .btn.primary { background: #0f766e; border-color: #0f766e; color: #fff; }
-    .btn.danger { color: #b91c1c; border-color: #fecaca; }
-    .btn.small { padding: .3rem .7rem; font-size: .85rem; }
-    .btn:disabled { opacity: .6; cursor: not-allowed; }
-    input { padding: .45rem .6rem; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; flex: 1; }
-    .rxform { display: grid; gap: .6rem; border-top: 1px dashed #e2e8f0; padding-top: .8rem; }
-    .rx { border-bottom: 1px solid #f1f5f9; padding-bottom: .6rem; }
-    ul { margin: .3rem 0; padding-left: 1.2rem; }
-    .badge { padding: .15rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 700; }
-    .badge-scheduled { background: #dbeafe; color: #1e40af; }
-    .badge-completed { background: #dcfce7; color: #166534; }
-    .badge-canceled { background: #fee2e2; color: #991b1b; }
-    .muted { color: #64748b; }
-    h1, h2 { margin: 0; }
-    h2 { font-size: 1.05rem; }
+    .detail-dl {
+      display: grid;
+      grid-template-columns: 9rem minmax(0, 1fr);
+      gap: 0.45rem 1rem;
+      margin: 0;
+      font-size: 0.9rem;
+    }
+
+    .detail-dl dt {
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    .detail-dl dd {
+      margin: 0;
+      color: var(--ink-primary);
+    }
+
+    .action-bar {
+      padding-top: 0.85rem;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .clean-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 0.5rem;
+    }
+
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: var(--radius-md);
+      background: var(--bg-toolbar);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.875rem;
+    }
+
+    .rx-block {
+      padding-bottom: 0.85rem;
+      border-bottom: 1px solid var(--border-subtle);
+      display: grid;
+      gap: 0.35rem;
+    }
+
+    .med-list {
+      margin: 0.2rem 0 0;
+      padding-left: 1.2rem;
+      font-size: 0.875rem;
+      color: var(--ink-secondary);
+    }
+
+    .rx-form {
+      padding-top: 0.85rem;
+      border-top: 1px dashed var(--border-strong);
+      display: grid;
+      gap: 0.85rem;
+    }
+
+    @media (max-width: 640px) {
+      .detail-dl {
+        grid-template-columns: 1fr;
+        gap: 0.2rem;
+      }
+
+      .detail-dl dd {
+        margin-bottom: 0.5rem;
+      }
+    }
   `,
 })
 export class AppointmentDetail implements OnInit {
+  readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly appointments = inject(AppointmentsService);
   private readonly fb = inject(FormBuilder);
+  private readonly dialog = inject(DialogService);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nService);
+  private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
 
   appt = signal<Appointment | null>(null);
   prescriptions = signal<Prescription[]>([]);
+  savingRx = signal(false);
+  error = signal('');
 
   rxForm = this.fb.nonNullable.group({
-    title: [''],
+    title: ['', [Validators.required, Validators.maxLength(200)]],
     instructions: [''],
-    medication: [''],
+    medication: ['', [Validators.required, Validators.maxLength(200)]],
     dosage: [''],
     frequency: [''],
   });
@@ -142,53 +286,138 @@ export class AppointmentDetail implements OnInit {
     this.load();
   }
 
-  fmt(iso: string): string {
-    return new Date(iso).toLocaleString();
+  rxInvalid(controlName: 'title' | 'medication'): boolean {
+    const c = this.rxForm.controls[controlName];
+    return c.invalid && c.touched;
   }
 
   load(): void {
-    this.appointments.get(this.id).subscribe((a) => {
-      this.appt.set(a);
-      this.appointments.listPrescriptions(this.id).subscribe((rx) => this.prescriptions.set(rx));
+    this.error.set('');
+    this.appointments.get(this.id).subscribe({
+      next: (a) => {
+        this.appt.set(a);
+        this.appointments.listPrescriptions(this.id).subscribe({
+          next: (rx) => this.prescriptions.set(rx),
+          error: () => this.toast.error(this.i18n.t('apptDetail.rxLoadError')),
+        });
+      },
+      error: () => this.error.set(this.i18n.t('apptDetail.loadError')),
     });
   }
 
-  reschedule(a: Appointment): void {
-    const current = new Date(a.scheduledAt);
-    const iso = current.toISOString().slice(0, 16);
-    const value = prompt('New date/time (ISO or datetime-local):', iso);
-    if (!value) return;
-    this.appointments.reschedule(a.id, new Date(value).toISOString()).subscribe(() => this.load());
+  async reschedule(a: Appointment): Promise<void> {
+    const result = await this.dialog.promptSchedule({
+      title: this.i18n.t('apptDetail.rescheduleTitle'),
+      message: this.i18n.t('apptDetail.rescheduleMsg'),
+      initialIso: a.scheduledAt,
+      initialDuration: a.durationMinutes,
+      confirmLabel: this.i18n.t('apptDetail.reschedule'),
+    });
+    if (!result) return;
+
+    this.appointments.reschedule(a.id, result.scheduledAtIso).subscribe({
+      next: () => {
+        this.toast.success(this.i18n.t('apptDetail.rescheduledToast'));
+        this.load();
+      },
+      error: (err) => this.toast.error(err?.error?.detail ?? this.i18n.t('apptDetail.rescheduleError')),
+    });
   }
 
-  cancel(a: Appointment): void {
-    const reason = prompt('Cancellation reason (optional):') ?? '';
-    this.appointments.cancel(a.id, reason || undefined).subscribe(() => this.load());
+  async cancel(a: Appointment): Promise<void> {
+    const reason = await this.dialog.promptText({
+      title: this.i18n.t('appts.cancelTitle'),
+      message: this.i18n.t('apptDetail.cancelDetailMsg'),
+      label: this.i18n.t('appts.cancelReasonLabel'),
+      placeholder: this.i18n.t('appts.cancelReasonPlaceholder'),
+      confirmLabel: this.i18n.t('appts.cancelConfirm'),
+      cancelLabel: this.i18n.t('appts.cancelKeep'),
+      tone: 'danger',
+    });
+    if (reason === null) return;
+
+    this.appointments.cancel(a.id, reason || undefined).subscribe({
+      next: () => {
+        this.toast.success(this.i18n.t('appts.canceledToast'));
+        this.load();
+      },
+      error: (err) => this.toast.error(err?.error?.detail ?? this.i18n.t('appts.cancelError')),
+    });
   }
 
-  complete(a: Appointment): void {
-    if (!confirm('Mark as completed?')) return;
-    this.appointments.complete(a.id).subscribe(() => this.load());
+  async complete(a: Appointment): Promise<void> {
+    const confirmed = await this.dialog.confirm({
+      title: this.i18n.t('appts.completeTitle'),
+      message: this.i18n.t('apptDetail.completeDetailMsg'),
+      confirmLabel: this.i18n.t('appts.completeConfirm'),
+      cancelLabel: this.i18n.t('appts.completeCancel'),
+    });
+    if (!confirmed) return;
+
+    this.appointments.complete(a.id).subscribe({
+      next: () => {
+        this.toast.success(this.i18n.t('appts.completedToast'));
+        this.load();
+      },
+      error: (err) => this.toast.error(err?.error?.detail ?? this.i18n.t('appts.completeError')),
+    });
   }
 
-  scheduleNext(a: Appointment): void {
-    const value = prompt('Next appointment date/time (ISO or datetime-local):');
-    if (!value) return;
-    this.appointments.scheduleNext(a.id, new Date(value).toISOString(), a.durationMinutes).subscribe(() => this.load());
+  async scheduleNext(a: Appointment): Promise<void> {
+    const result = await this.dialog.promptSchedule({
+      title: this.i18n.t('apptDetail.followUpTitle'),
+      message: this.i18n.t('apptDetail.followUpMsg'),
+      initialDuration: a.durationMinutes,
+      showDuration: true,
+      confirmLabel: this.i18n.t('apptDetail.scheduleFollowUp'),
+    });
+    if (!result) return;
+
+    this.appointments.scheduleNext(a.id, result.scheduledAtIso, result.durationMinutes).subscribe({
+      next: () => {
+        this.toast.success(this.i18n.t('apptDetail.followUpToast'));
+        this.load();
+      },
+      error: (err) => this.toast.error(err?.error?.detail ?? this.i18n.t('apptDetail.followUpError')),
+    });
   }
 
   addPrescription(a: Appointment): void {
+    if (this.rxForm.invalid) {
+      this.rxForm.markAllAsTouched();
+      const firstInvalid = this.hostEl.nativeElement.querySelector<HTMLElement>(
+        '.rx-form input.ng-invalid',
+      );
+      firstInvalid?.focus();
+      return;
+    }
+
     const v = this.rxForm.getRawValue();
-    if (!v.title || !v.medication) return;
+    this.savingRx.set(true);
     this.appointments
       .addPrescription(a.id, {
-        title: v.title,
-        instructions: v.instructions || null,
-        items: [{ medication: v.medication, dosage: v.dosage || null, frequency: v.frequency || null, duration: null }],
+        title: v.title.trim(),
+        instructions: v.instructions.trim() || null,
+        items: [
+          {
+            medication: v.medication.trim(),
+            dosage: v.dosage.trim() || null,
+            frequency: v.frequency.trim() || null,
+            duration: null,
+          },
+        ],
       })
-      .subscribe(() => {
-        this.rxForm.reset();
-        this.load();
+      .subscribe({
+        next: () => {
+          this.savingRx.set(false);
+          this.rxForm.reset();
+          this.toast.success(this.i18n.t('apptDetail.rxAddedToast'));
+          this.load();
+        },
+        error: (err) => {
+          this.savingRx.set(false);
+          this.toast.error(err?.error?.detail ?? this.i18n.t('apptDetail.rxAddError'));
+        },
       });
   }
 }

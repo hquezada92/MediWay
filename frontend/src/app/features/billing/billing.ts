@@ -1,135 +1,190 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Appointment, PagedResult, Patient, Payment } from '../../core/api/api.models';
 import { AppointmentsService } from '../../core/api/appointments.service';
 import { BillingService } from '../../core/api/billing.service';
 import { PatientsService } from '../../core/api/patients.service';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { ClinicalDatePipe } from '../../shared/pipes/clinical-format.pipe';
+import { StatusLabelPipe, TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { ToastService } from '../../shared/ui/toast.service';
 
 @Component({
   selector: 'app-billing',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, FormsModule],
+  imports: [CurrencyPipe, FormsModule, ClinicalDatePipe, TranslatePipe, StatusLabelPipe],
   template: `
-    <main class="content">
-      <div class="row">
-        <h1>Billing</h1>
-        <span class="spacer"></span>
-        <button class="btn primary" (click)="showNew = !showNew">+ New payment</button>
+    <main class="page">
+      <div class="page-header">
+        <div class="page-heading">
+          <h1>{{ 'billing.title' | t }}</h1>
+          <p class="page-subtitle">{{ 'billing.subtitle' | t }}</p>
+        </div>
+        <div class="page-actions">
+          <button
+            type="button"
+            class="btn btn-primary"
+            [attr.aria-expanded]="showNew"
+            (click)="toggleNew()">
+            {{ (showNew ? 'common.closeForm' : 'billing.new') | t }}
+          </button>
+        </div>
       </div>
 
       @if (showNew) {
-        <form class="card" (ngSubmit)="create()">
-          <div class="grid">
-            <label>Patient
-              <select [(ngModel)]="newPatientId" name="patient" (ngModelChange)="onPatientChange()">
-                <option value="">Select…</option>
+        <form class="surface surface-pad" (ngSubmit)="create()" novalidate>
+          <h2>{{ 'billing.createHeading' | t }}</h2>
+          <div class="form-grid-3">
+            <div class="field">
+              <label for="bill-patient">{{ 'common.patient' | t }}</label>
+              <select id="bill-patient" [(ngModel)]="newPatientId" name="patient" (ngModelChange)="onPatientChange()">
+                <option value="">{{ 'common.selectPatient' | t }}</option>
                 @for (p of patients(); track p.id) {
                   <option [value]="p.id">{{ p.lastName }}, {{ p.firstName }}</option>
                 }
               </select>
-            </label>
-            <label>Appointment (optional)
-              <select [(ngModel)]="newAppointmentId" name="appointment">
-                <option value="">None</option>
+            </div>
+            <div class="field">
+              <label for="bill-appt">{{ 'billing.apptOptional' | t }}</label>
+              <select id="bill-appt" [(ngModel)]="newAppointmentId" name="appointment">
+                <option value="">{{ 'common.none' | t }}</option>
                 @for (a of appointments(); track a.id) {
-                  <option [value]="a.id">{{ a.scheduledAt | date: 'medium' }} · {{ a.status }}</option>
+                  <option [value]="a.id">{{ a.scheduledAt | clinicalDate }} · {{ a.status | statusLabel }}</option>
                 }
               </select>
-            </label>
-            <label>Amount (USD)
-              <input type="number" step="0.01" min="0.01" [(ngModel)]="newAmount" name="amount" required />
-            </label>
+            </div>
+            <div class="field">
+              <label for="bill-amount">{{ 'billing.amountUsd' | t }}</label>
+              <input
+                id="bill-amount"
+                type="number"
+                inputmode="decimal"
+                step="0.01"
+                min="0.01"
+                [(ngModel)]="newAmount"
+                name="amount"
+                placeholder="75.00…"
+                required />
+            </div>
           </div>
-          <label>Description
-            <input [(ngModel)]="newDescription" name="description" placeholder="e.g. Consultation fee" />
-          </label>
-          @if (error()) {
-            <p class="error">{{ error() }}</p>
+          <div class="field">
+            <label for="bill-desc">{{ 'billing.description' | t }}</label>
+            <input
+              id="bill-desc"
+              [(ngModel)]="newDescription"
+              name="description"
+              [placeholder]="'billing.descPlaceholder' | t" />
+          </div>
+          @if (formError()) {
+            <p class="alert-error" role="alert" aria-live="polite">{{ formError() }}</p>
           }
           <div class="row">
+            <button type="button" class="btn" (click)="showNew = false">{{ 'common.cancel' | t }}</button>
             <span class="spacer"></span>
-            <button type="submit" class="btn primary" [disabled]="!newPatientId || !newAmount">Create payment</button>
+            <button type="submit" class="btn btn-primary" [disabled]="creating()">
+              {{ (creating() ? 'common.creating' : 'billing.createBtn') | t }}
+            </button>
           </div>
         </form>
       }
 
-      <div class="card">
+      @if (loadError()) {
+        <p class="alert-error" role="alert" aria-live="polite">{{ loadError() }}</p>
+      }
+
+      <section class="surface" aria-label="Payments list">
         @if (loading()) {
-          <p class="muted">Loading…</p>
+          <div class="empty-state">
+            <p>{{ 'billing.loading' | t }}</p>
+          </div>
         } @else if (result()?.items.length) {
-          <table>
-            <thead><tr><th>Ref</th><th>Patient</th><th>Amount</th><th>Status</th><th>Created</th><th></th></tr></thead>
-            <tbody>
-              @for (p of result()!.items; track p.id) {
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
                 <tr>
-                  <td>{{ p.reference }}</td>
-                  <td>{{ patientName(p.patientId) }}</td>
-                  <td>{{ p.amountCents / 100 | currency: 'USD' }}</td>
-                  <td><span class="badge" [class]="'badge-' + p.status.toLowerCase()">{{ p.status }}</span></td>
-                  <td>{{ p.createdAt | date: 'mediumDate' }}</td>
-                  <td class="actions">
-                    @if (p.paymentUrl) {
-                      <a class="btn small" [href]="p.paymentUrl" target="_blank">Open link</a>
-                    }
-                    @if (p.status === 'Pending') {
-                      <button class="btn small" (click)="sendLink(p)">Send link</button>
-                    }
-                  </td>
+                  <th>{{ 'billing.col.ref' | t }}</th>
+                  <th>{{ 'common.patient' | t }}</th>
+                  <th class="num align-right">{{ 'billing.col.amount' | t }}</th>
+                  <th>{{ 'common.status' | t }}</th>
+                  <th>{{ 'common.created' | t }}</th>
+                  <th class="actions-cell"><span class="sr-only">{{ 'common.actions' | t }}</span></th>
                 </tr>
-              }
-            </tbody>
-          </table>
-          <div class="row pager">
-            <span class="muted">Page {{ result()!.page }} / {{ result()!.totalPages }}</span>
-            <span class="spacer"></span>
-            <button class="btn small" [disabled]="!result()!.hasPrevious" (click)="load(result()!.page - 1)">Prev</button>
-            <button class="btn small" [disabled]="!result()!.hasNext" (click)="load(result()!.page + 1)">Next</button>
+              </thead>
+              <tbody>
+                @for (p of result()!.items; track p.id) {
+                  <tr>
+                    <td class="mono">{{ p.reference }}</td>
+                    <td>{{ patientName(p.patientId) }}</td>
+                    <td class="num align-right"><strong>{{ p.amountCents / 100 | currency: 'USD' }}</strong></td>
+                    <td>
+                      <span class="badge" [class]="'badge-' + p.status.toLowerCase()">{{ p.status | statusLabel }}</span>
+                    </td>
+                    <td class="num muted">{{ p.createdAt | clinicalDate: 'date' }}</td>
+                    <td class="actions-cell">
+                      <div class="actions-group">
+                        @if (p.paymentUrl) {
+                          <a class="btn btn-sm" [href]="p.paymentUrl" target="_blank" rel="noopener noreferrer">
+                            {{ 'billing.openLink' | t }}
+                          </a>
+                        }
+                        @if (p.status === 'Pending') {
+                          <button
+                            type="button"
+                            class="btn btn-sm"
+                            [disabled]="sendingId() === p.id"
+                            (click)="sendLink(p)">
+                            {{ (sendingId() === p.id ? 'billing.sending' : 'billing.sendLink') | t }}
+                          </button>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <span class="muted num">{{ 'common.pageOf' | t: { page: result()!.page, totalPages: result()!.totalPages } }}</span>
+            <div class="row">
+              <button type="button" class="btn btn-sm" [disabled]="!result()!.hasPrevious" (click)="goto(result()!.page - 1)">
+                {{ 'common.previous' | t }}
+              </button>
+              <button type="button" class="btn btn-sm" [disabled]="!result()!.hasNext" (click)="goto(result()!.page + 1)">
+                {{ 'common.next' | t }}
+              </button>
+            </div>
           </div>
         } @else {
-          <p class="muted">No payments yet.</p>
+          <div class="empty-state">
+            <p>{{ 'billing.empty' | t }}</p>
+            <button type="button" class="btn btn-sm btn-primary" (click)="showNew = true">{{ 'billing.createFirst' | t }}</button>
+          </div>
         }
-      </div>
+      </section>
     </main>
-  `,
-  styles: `
-    .content { max-width: 62rem; margin: 2rem auto; padding: 0 1rem; display: grid; gap: 1rem; }
-    .row { display: flex; align-items: center; gap: .8rem; }
-    .spacer { flex: 1; }
-    .card { background: #fff; border-radius: 12px; padding: 1.2rem 1.4rem; box-shadow: 0 4px 14px rgb(0 0 0 / .08); display: grid; gap: .9rem; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr .8fr; gap: .9rem; }
-    label { display: grid; gap: .3rem; font-size: .85rem; font-weight: 600; color: #334155; }
-    select, input { padding: .45rem .6rem; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid #e2e8f0; font-size: .9rem; }
-    th { color: #475569; }
-    .actions { display: flex; gap: .4rem; justify-content: flex-end; }
-    .btn { padding: .45rem .9rem; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font: inherit; text-decoration: none; color: #0f172a; }
-    .btn.primary { background: #0f766e; border-color: #0f766e; color: #fff; font-weight: 600; }
-    .btn.small { padding: .25rem .6rem; font-size: .82rem; }
-    .btn:disabled { opacity: .5; cursor: not-allowed; }
-    .pager { margin-top: .4rem; }
-    .muted { color: #64748b; }
-    .error { color: #b91c1c; margin: 0; }
-    .badge { padding: .12rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 700; }
-    .badge-pending { background: #fef3c7; color: #92400e; }
-    .badge-paid { background: #dcfce7; color: #166534; }
-    .badge-failed { background: #fee2e2; color: #991b1b; }
-    .badge-canceled { background: #e2e8f0; color: #334155; }
-    h1 { margin: 0; }
   `,
 })
 export class Billing implements OnInit {
   private readonly billing = inject(BillingService);
   private readonly patientsSvc = inject(PatientsService);
   private readonly appointmentsSvc = inject(AppointmentsService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nService);
 
   patients = signal<Patient[]>([]);
   appointments = signal<Appointment[]>([]);
   result = signal<PagedResult<Payment> | null>(null);
   loading = signal(false);
-  error = signal('');
+  creating = signal(false);
+  sendingId = signal<string | null>(null);
+  formError = signal('');
+  loadError = signal('');
   showNew = false;
+  page = 1;
   newPatientId = '';
   newAppointmentId = '';
   newAmount: number | null = null;
@@ -138,11 +193,17 @@ export class Billing implements OnInit {
   private patientMap = new Map<string, string>();
 
   ngOnInit(): void {
+    this.page = Math.max(1, Number(this.route.snapshot.queryParamMap.get('page')) || 1);
     this.patientsSvc.list({ pageSize: 100 }).subscribe((r) => {
       this.patients.set(r.items);
       this.patientMap = new Map(r.items.map((p) => [p.id, `${p.lastName}, ${p.firstName}`]));
     });
-    this.load(1);
+    this.load(this.page);
+  }
+
+  toggleNew(): void {
+    this.showNew = !this.showNew;
+    this.formError.set('');
   }
 
   patientName(id: string): string {
@@ -153,47 +214,86 @@ export class Billing implements OnInit {
     this.newAppointmentId = '';
     this.appointments.set([]);
     if (this.newPatientId) {
-      this.appointmentsSvc.list({ patientId: this.newPatientId, pageSize: 50 }).subscribe((r) =>
-        this.appointments.set(r.items),
-      );
+      this.appointmentsSvc
+        .list({ patientId: this.newPatientId, pageSize: 50 })
+        .subscribe((r) => this.appointments.set(r.items));
     }
+  }
+
+  goto(page: number): void {
+    this.page = page;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { page: page > 1 ? page : null },
+      replaceUrl: true,
+    });
+    this.load(page);
   }
 
   load(page: number): void {
     this.loading.set(true);
+    this.loadError.set('');
     this.billing.list({ page, pageSize: 10 }).subscribe({
       next: (r) => {
         this.result.set(r);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: () => {
+        this.loading.set(false);
+        this.loadError.set(this.i18n.t('billing.loadError'));
+      },
     });
   }
 
   create(): void {
-    if (!this.newPatientId || !this.newAmount) return;
-    this.error.set('');
+    this.formError.set('');
+    if (!this.newPatientId) {
+      this.formError.set(this.i18n.t('apptForm.patientRequired'));
+      return;
+    }
+    if (!this.newAmount || this.newAmount <= 0) {
+      this.formError.set(this.i18n.t('billing.amountInvalid'));
+      return;
+    }
+
+    this.creating.set(true);
     const cents = Math.round(this.newAmount * 100);
     this.billing
       .create({
         patientId: this.newPatientId,
         appointmentId: this.newAppointmentId || null,
         amountCents: cents,
-        description: this.newDescription || null,
+        description: this.newDescription.trim() || null,
       })
       .subscribe({
         next: () => {
+          this.creating.set(false);
           this.showNew = false;
           this.newAmount = null;
           this.newDescription = '';
           this.newAppointmentId = '';
-          this.load(1);
+          this.toast.success(this.i18n.t('billing.createdToast'));
+          this.goto(1);
         },
-        error: (e) => this.error.set(e?.error?.detail ?? 'Create failed.'),
+        error: (e) => {
+          this.creating.set(false);
+          this.formError.set(e?.error?.detail ?? this.i18n.t('billing.createError'));
+        },
       });
   }
 
   sendLink(p: Payment): void {
-    this.billing.sendLink(p.id).subscribe(() => this.load(this.result()?.page ?? 1));
+    this.sendingId.set(p.id);
+    this.billing.sendLink(p.id).subscribe({
+      next: () => {
+        this.sendingId.set(null);
+        this.toast.success(this.i18n.t('billing.linkSentToast', { ref: p.reference }));
+        this.load(this.result()?.page ?? 1);
+      },
+      error: (err) => {
+        this.sendingId.set(null);
+        this.toast.error(err?.error?.detail ?? this.i18n.t('billing.linkError'));
+      },
+    });
   }
 }

@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { PagedResult, Payment, Tenant, User } from './api.models';
+import { AuditLogPage, PagedResult, Payment, Tenant, User } from './api.models';
 
 @Injectable({ providedIn: 'root' })
 export class BillingService {
@@ -66,5 +66,30 @@ export class AdminService {
     tenantId?: string | null;
   }) {
     return this.http.post<User>(`${this.base}/api/v1/users`, req);
+  }
+
+  listAuditLogs(opts: {
+    entityType?: string;
+    action?: string;
+    tenantId?: string;
+    platformOnly?: boolean;
+    from?: string;
+    to?: string;
+    cursor?: string;
+    includeTotal?: boolean;
+    page?: number;
+    pageSize?: number;
+  } = {}) {
+    let params = new HttpParams().set('pageSize', String(opts.pageSize ?? 25));
+    if (opts.page != null) params = params.set('page', String(opts.page));
+    if (opts.entityType) params = params.set('entityType', opts.entityType);
+    if (opts.action) params = params.set('action', opts.action);
+    if (opts.platformOnly) params = params.set('platformOnly', 'true');
+    else if (opts.tenantId) params = params.set('tenantId', opts.tenantId);
+    if (opts.from) params = params.set('from', opts.from);
+    if (opts.to) params = params.set('to', opts.to);
+    if (opts.cursor) params = params.set('cursor', opts.cursor);
+    if (opts.includeTotal !== undefined) params = params.set('includeTotal', String(opts.includeTotal));
+    return this.http.get<AuditLogPage>(`${this.base}/api/v1/audit-logs`, { params });
   }
 }
