@@ -18,6 +18,12 @@ public static class MediWayPolicies
     /// <summary>Clinic care staff only (Doctor, Assistant) — excludes platform/tenant admins from PHI.</summary>
     public const string ClinicalStaff = "clinical-staff";
 
+    /// <summary>Clinic-scoped members (TenantAdmin, Doctor, Assistant) for reading non-PHI clinic configuration.</summary>
+    public const string ClinicMember = "clinic-member";
+
+    /// <summary>Clinic configuration managers (TenantAdmin, Doctor) for managing non-PHI clinic catalogs.</summary>
+    public const string ClinicConfiguration = "clinic-configuration";
+
     /// <summary>Doctor only (prescriptions and destructive clinical record actions).</summary>
     public const string DoctorOnly = "doctor-only";
 

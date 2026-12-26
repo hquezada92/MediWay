@@ -16,6 +16,7 @@ public static class AuditEntryFactory
         nameof(AuditLog),
         "RefreshToken",
         "Notification",
+        "NotificationRead",
     };
 
     private static readonly HashSet<string> IgnoredChangedProperties = new(StringComparer.Ordinal)

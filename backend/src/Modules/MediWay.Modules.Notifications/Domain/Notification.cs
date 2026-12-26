@@ -32,6 +32,9 @@ public class Notification : TenantAggregateRoot
 
     public Guid? PatientId { get; set; }
 
+    /// <summary>Optional link to a payment record (payment link, confirmation, or failure).</summary>
+    public Guid? PaymentId { get; set; }
+
     /// <summary>Delivery target email (e.g. the patient's contact email).</summary>
     public string? RecipientEmail { get; set; }
 
@@ -54,6 +57,21 @@ public class Notification : TenantAggregateRoot
 
     /// <summary>Idempotency key so reminders/auto-notifications are not duplicated.</summary>
     public string? DedupeKey { get; set; }
+}
+
+/// <summary>
+/// Per-user read receipt for a notification so each clinical staff member (Doctor / Assistant)
+/// tracks their own unread inbox independently. Tenant-owned (RLS + EF filter).
+/// </summary>
+public class NotificationRead : BaseEntity, ITenantEntity
+{
+    public Guid TenantId { get; set; }
+
+    public Guid NotificationId { get; set; }
+
+    public Guid UserId { get; set; }
+
+    public DateTimeOffset ReadAt { get; set; }
 }
 
 /// <summary>

@@ -20,9 +20,27 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
         builder.Property(n => n.DedupeKey).HasMaxLength(200);
 
         builder.HasIndex(n => new { n.TenantId, n.AppointmentId });
+        builder.HasIndex(n => new { n.TenantId, n.PaymentId });
         builder.HasIndex(n => new { n.TenantId, n.CreatedAt });
         builder.HasIndex(n => new { n.Status, n.CreatedAt });
         builder.HasIndex(n => n.DedupeKey).IsUnique();
+    }
+}
+
+public sealed class NotificationReadConfiguration : IEntityTypeConfiguration<NotificationRead>
+{
+    public void Configure(EntityTypeBuilder<NotificationRead> builder)
+    {
+        builder.ToTable("notification_reads");
+        builder.HasKey(r => r.Id);
+
+        builder.HasIndex(r => new { r.TenantId, r.NotificationId, r.UserId }).IsUnique();
+        builder.HasIndex(r => new { r.TenantId, r.UserId, r.ReadAt });
+
+        builder.HasOne<Notification>()
+            .WithMany()
+            .HasForeignKey(r => r.NotificationId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 

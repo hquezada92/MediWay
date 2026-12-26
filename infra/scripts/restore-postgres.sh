@@ -55,8 +55,8 @@ DECLARE
   rls_forced bool;
 BEGIN
   FOREACH t IN ARRAY ARRAY[
-    'patients','patient_files','documents','appointments','appointment_tests',
-    'prescriptions','prescription_items','notifications','payments','audit_logs'
+    'patients','patient_files','documents','appointments','appointment_tests','clinic_tests',
+    'prescriptions','prescription_items','notifications','notification_reads','payments','audit_logs'
   ]
   LOOP
     SELECT c.relrowsecurity, c.relforcerowsecurity

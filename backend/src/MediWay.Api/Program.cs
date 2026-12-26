@@ -123,6 +123,10 @@ builder.Services.AddAuthorization(options =>
         p => p.RequireRole(MediWayRoles.AppAdmin, MediWayRoles.TenantAdmin, MediWayRoles.Doctor));
     options.AddPolicy(MediWayPolicies.ClinicalStaff,
         p => p.RequireRole(MediWayRoles.Doctor, MediWayRoles.Assistant));
+    options.AddPolicy(MediWayPolicies.ClinicMember,
+        p => p.RequireRole(MediWayRoles.TenantAdmin, MediWayRoles.Doctor, MediWayRoles.Assistant));
+    options.AddPolicy(MediWayPolicies.ClinicConfiguration,
+        p => p.RequireRole(MediWayRoles.TenantAdmin, MediWayRoles.Doctor));
     options.AddPolicy(MediWayPolicies.DoctorOnly,
         p => p.RequireRole(MediWayRoles.Doctor));
     options.AddPolicy(MediWayPolicies.AnyAuthenticated, p => p.RequireAuthenticatedUser());
@@ -225,6 +229,7 @@ app.MapUserEndpoints();
 app.MapPatientEndpoints();
 app.MapPatientFileEndpoints();
 app.MapAppointmentEndpoints();
+app.MapClinicTestEndpoints();
 app.MapHistoryEndpoints();
 app.MapNotificationEndpoints();
 app.MapPaymentEndpoints(includeDevMockEndpoints: app.Environment.IsDevelopment());

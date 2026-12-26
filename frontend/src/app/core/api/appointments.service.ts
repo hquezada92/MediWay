@@ -3,9 +3,12 @@ import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import {
   Appointment,
+  AppointmentTest,
+  AppointmentTestRequest,
   CreateAppointmentRequest,
   PagedResult,
   Prescription,
+  UpdateAppointmentTestRequest,
 } from './api.models';
 
 export interface AppointmentListFilters {
@@ -51,6 +54,22 @@ export class AppointmentsService {
 
   complete(id: string) {
     return this.http.put<Appointment>(`${this.base}/${id}/complete`, {});
+  }
+
+  updateNotes(id: string, notes: string | null) {
+    return this.http.put<Appointment>(`${this.base}/${id}/notes`, { notes });
+  }
+
+  addTest(id: string, req: AppointmentTestRequest) {
+    return this.http.post<AppointmentTest>(`${this.base}/${id}/tests`, req);
+  }
+
+  updateTest(id: string, testId: string, req: UpdateAppointmentTestRequest) {
+    return this.http.put<AppointmentTest>(`${this.base}/${id}/tests/${testId}`, req);
+  }
+
+  deleteTest(id: string, testId: string) {
+    return this.http.delete<void>(`${this.base}/${id}/tests/${testId}`);
   }
 
   scheduleNext(id: string, scheduledAt: string, durationMinutes: number, reason?: string) {

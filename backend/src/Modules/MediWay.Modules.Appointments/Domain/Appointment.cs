@@ -28,6 +28,10 @@ public class Appointment : TenantAggregateRoot
 
     public string? Reason { get; set; }
 
+    /// <summary>Clinical notes recorded by the doctor for this appointment — encrypted at rest.</summary>
+    [Encrypted]
+    public string? Notes { get; set; }
+
     public string? CancelReason { get; set; }
 
     public DateTimeOffset? CancelledAt { get; set; }

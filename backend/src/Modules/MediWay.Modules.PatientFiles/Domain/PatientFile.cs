@@ -44,4 +44,7 @@ public class Document : TenantAggregateRoot
 
     /// <summary>Optional link to an appointment (Phase 4); null when only tied to the patient file.</summary>
     public Guid? AppointmentId { get; set; }
+
+    /// <summary>Optional link to a specific required test on an appointment; null for general files.</summary>
+    public Guid? AppointmentTestId { get; set; }
 }

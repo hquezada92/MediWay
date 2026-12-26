@@ -38,5 +38,6 @@ public sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
 
         builder.HasIndex(d => new { d.TenantId, d.PatientFileId });
         builder.HasIndex(d => new { d.TenantId, d.AppointmentId });
+        builder.HasIndex(d => new { d.TenantId, d.AppointmentTestId });
     }
 }

@@ -1,5 +1,6 @@
 using MediWay.Infrastructure.Identity;
 using MediWay.Infrastructure.Persistence;
+using MediWay.Modules.Appointments.Domain;
 using MediWay.Modules.Notifications.Domain;
 using MediWay.Modules.Patients.Domain;
 using MediWay.Modules.Tenancy.Domain;
@@ -131,6 +132,36 @@ public static class DbSeeder
                 LastName = parts.Length > 1 ? parts[1] : parts[0],
                 CreatedAt = DateTimeOffset.UtcNow,
             });
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.Set<ClinicTest>().IgnoreQueryFilters().AnyAsync(t => t.TenantId == tenantId))
+        {
+            var defaults = new (string Name, string Category, string? DefaultNotes)[]
+            {
+                ("Complete Blood Count (CBC)", "Laboratory", "Fasting 8 hours"),
+                ("Basic Metabolic Panel (BMP)", "Laboratory", "Fasting 8–12 hours"),
+                ("Lipid Panel", "Laboratory", "Fasting 12 hours"),
+                ("Hemoglobin A1c (HbA1c)", "Laboratory", null),
+                ("Urinalysis", "Laboratory", "Midstream morning sample"),
+                ("Electrocardiogram (ECG)", "Cardiology", null),
+                ("Chest X-Ray", "Imaging", null),
+            };
+
+            foreach (var (testName, category, notes) in defaults)
+            {
+                db.Set<ClinicTest>().Add(new ClinicTest
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    Name = testName,
+                    Category = category,
+                    DefaultNotes = notes,
+                    IsActive = true,
+                    CreatedAt = DateTimeOffset.UtcNow,
+                });
+            }
+
             await db.SaveChangesAsync();
         }
 

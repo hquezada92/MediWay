@@ -21,6 +21,12 @@ public static class HistoryEndpoints
         .WithName("GetPatientAppointmentHistory")
         .WithSummary("Navigate a patient's appointment history (paged, with tests + document previews)");
 
+        group.MapGet("/patients/{patientId:guid}/history/files",
+            async (Guid patientId, AppointmentHistoryService svc, CancellationToken ct) =>
+                Results.Ok(await svc.GetPatientFilesAsync(patientId, ct)))
+        .WithName("GetPatientHistoryFiles")
+        .WithSummary("Get all patient files and their documents for the patient history view");
+
         group.MapGet("/appointments/{id:guid}/history-detail",
             async (Guid id, AppointmentHistoryService svc, CancellationToken ct) =>
             {

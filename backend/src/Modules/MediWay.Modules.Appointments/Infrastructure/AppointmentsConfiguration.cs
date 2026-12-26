@@ -13,6 +13,7 @@ public sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appointm
 
         builder.Property(a => a.Status).HasConversion<string>().HasMaxLength(30);
         builder.Property(a => a.Reason).HasMaxLength(2000);
+        // Notes is [Encrypted] so the column stays unbounded (ciphertext expands beyond plaintext).
         builder.Property(a => a.CancelReason).HasMaxLength(2000);
 
         builder.HasIndex(a => new { a.TenantId, a.DoctorId, a.ScheduledAt });
@@ -67,5 +68,21 @@ public sealed class PrescriptionItemConfiguration : IEntityTypeConfiguration<Pre
         builder.Property(i => i.Frequency).HasMaxLength(100);
         builder.Property(i => i.Duration).HasMaxLength(100);
         builder.HasIndex(i => new { i.TenantId, i.PrescriptionId });
+    }
+}
+
+public sealed class ClinicTestConfiguration : IEntityTypeConfiguration<ClinicTest>
+{
+    public void Configure(EntityTypeBuilder<ClinicTest> builder)
+    {
+        builder.ToTable("clinic_tests");
+        builder.HasKey(t => t.Id);
+
+        builder.Property(t => t.Name).HasMaxLength(200).IsRequired();
+        builder.Property(t => t.Category).HasMaxLength(100);
+        builder.Property(t => t.DefaultNotes).HasMaxLength(2000);
+
+        builder.HasIndex(t => new { t.TenantId, t.Name });
+        builder.HasIndex(t => new { t.TenantId, t.IsActive, t.Name });
     }
 }

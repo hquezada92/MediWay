@@ -49,19 +49,20 @@ public static class PatientFileEndpoints
         .WithSummary("Logically delete a patient file (Doctor only)");
 
         // Documents
-        files.MapPost("/{id:guid}/documents", async (Guid id, IFormFile file, Guid? appointmentId, ISender sender, CancellationToken ct) =>
+        files.MapPost("/{id:guid}/documents", async (
+            Guid id, IFormFile file, Guid? appointmentId, Guid? appointmentTestId, ISender sender, CancellationToken ct) =>
         {
             using var ms = new MemoryStream();
             await file.CopyToAsync(ms, ct);
 
-            var command = new UploadDocumentCommand(id, file.FileName, file.ContentType, ms.ToArray(), appointmentId);
+            var command = new UploadDocumentCommand(id, file.FileName, file.ContentType, ms.ToArray(), appointmentId, appointmentTestId);
             var result = await sender.SendAsync(command, ct);
             return result.IsSuccess
                 ? Results.Created($"/api/v1/documents/{result.Value!.Id}", result.Value)
                 : result.ToHttp();
         })
         .WithName("UploadDocument")
-        .WithSummary("Upload a document (pdf/doc/docx/png/jpg) — encrypted at rest; optionally tie to an appointment")
+        .WithSummary("Upload a document (pdf/doc/docx/png/jpg) — encrypted at rest; optionally tie to an appointment and/or required test")
         .DisableAntiforgery();
 
         files.MapGet("/{id:guid}/documents", async (Guid id, int? page, int? pageSize, ISender sender, CancellationToken ct) =>

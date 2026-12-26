@@ -228,6 +228,9 @@ namespace MediWay.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uuid");
 
@@ -305,6 +308,58 @@ namespace MediWay.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "AppointmentId");
 
                     b.ToTable("appointment_tests", (string)null);
+                });
+
+            modelBuilder.Entity("MediWay.Modules.Appointments.Domain.ClinicTest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DefaultNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Name");
+
+                    b.HasIndex("TenantId", "IsActive", "Name");
+
+                    b.ToTable("clinic_tests", (string)null);
                 });
 
             modelBuilder.Entity("MediWay.Modules.Appointments.Domain.Prescription", b =>
@@ -575,6 +630,9 @@ namespace MediWay.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("PatientId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("PaymentId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("RecipientEmail")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
@@ -618,7 +676,39 @@ namespace MediWay.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "CreatedAt");
 
+                    b.HasIndex("TenantId", "PaymentId");
+
                     b.ToTable("notifications", (string)null);
+                });
+
+            modelBuilder.Entity("MediWay.Modules.Notifications.Domain.NotificationRead", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("NotificationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NotificationId");
+
+                    b.HasIndex("TenantId", "NotificationId", "UserId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "UserId", "ReadAt");
+
+                    b.ToTable("notification_reads", (string)null);
                 });
 
             modelBuilder.Entity("MediWay.Modules.Notifications.Domain.NotificationTemplate", b =>
@@ -660,6 +750,9 @@ namespace MediWay.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("AppointmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AppointmentTestId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("ContentType")
@@ -719,6 +812,8 @@ namespace MediWay.Infrastructure.Persistence.Migrations
                     b.HasIndex("PatientFileId");
 
                     b.HasIndex("TenantId", "AppointmentId");
+
+                    b.HasIndex("TenantId", "AppointmentTestId");
 
                     b.HasIndex("TenantId", "PatientFileId");
 
@@ -1014,6 +1109,15 @@ namespace MediWay.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Prescription");
+                });
+
+            modelBuilder.Entity("MediWay.Modules.Notifications.Domain.NotificationRead", b =>
+                {
+                    b.HasOne("MediWay.Modules.Notifications.Domain.Notification", null)
+                        .WithMany()
+                        .HasForeignKey("NotificationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("MediWay.Modules.PatientFiles.Domain.Document", b =>

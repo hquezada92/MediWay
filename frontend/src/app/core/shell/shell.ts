@@ -7,11 +7,13 @@ import { AppLang, I18nService } from '../i18n/i18n.service';
 import { TranslationKey } from '../i18n/translations.en';
 import { ThemePreference, ThemeService } from '../theme/theme.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { NotificationCenterService } from '../../shared/ui/notification-center.service';
+import { NotificationDrawer } from '../../shared/ui/notification-drawer';
 
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe, NotificationDrawer],
   host: {
     '(document:keydown.escape)': 'closeMenu()',
   },
@@ -38,6 +40,22 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
           <span>MediWay</span>
         </a>
         <span class="spacer"></span>
+        @if (notifCenter.canReadNotifications()) {
+          <button
+            type="button"
+            class="menu-btn bell-btn"
+            (click)="notifCenter.toggleDrawer()"
+            [attr.aria-expanded]="notifCenter.drawerOpen()"
+            [attr.aria-label]="notifCenter.unreadCount() > 0 ? ('notif.bellAriaUnread' | t: { count: notifCenter.unreadCount() }) : ('notif.bellAria' | t)">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" />
+              <path d="M10.3 20a2 2 0 0 0 3.4 0" />
+            </svg>
+            @if (notifCenter.unreadCount() > 0) {
+              <span class="bell-badge num">{{ notifCenter.unreadCount() > 99 ? '99+' : notifCenter.unreadCount() }}</span>
+            }
+          </button>
+        }
         <button
           type="button"
           class="menu-btn lang-mini"
@@ -176,6 +194,16 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
                 </svg>
                 <span>{{ 'shell.nav.users' | t }}</span>
               </a>
+              @if (auth.hasRole('TenantAdmin', 'Doctor')) {
+                <a routerLink="/clinic-tests" routerLinkActive="active">
+                  <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 3h6" />
+                    <path d="M10 3v6.5L5.5 18a2 2 0 0 0 1.7 3h9.6a2 2 0 0 0 1.7-3L14 9.5V3" />
+                    <path d="M8.5 14h7" />
+                  </svg>
+                  <span>{{ 'shell.nav.clinicTests' | t }}</span>
+                </a>
+              }
               @if (auth.hasRole('AppAdmin', 'TenantAdmin')) {
                 <a routerLink="/notifications" routerLinkActive="active">
                   <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -232,9 +260,29 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
       </aside>
 
       <div id="main" class="workspace" tabindex="-1">
+        @if (notifCenter.canReadNotifications()) {
+          <div class="workspace-topbar">
+            <button
+              type="button"
+              class="bell-trigger"
+              (click)="notifCenter.toggleDrawer()"
+              [attr.aria-expanded]="notifCenter.drawerOpen()"
+              [attr.aria-label]="notifCenter.unreadCount() > 0 ? ('notif.bellAriaUnread' | t: { count: notifCenter.unreadCount() }) : ('notif.bellAria' | t)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" />
+                <path d="M10.3 20a2 2 0 0 0 3.4 0" />
+              </svg>
+              @if (notifCenter.unreadCount() > 0) {
+                <span class="bell-badge num">{{ notifCenter.unreadCount() > 99 ? '99+' : notifCenter.unreadCount() }}</span>
+              }
+            </button>
+          </div>
+        }
         <router-outlet />
       </div>
     </div>
+
+    <app-notification-drawer />
   `,
   styles: `
     .layout {
@@ -424,7 +472,66 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
       outline: none;
     }
 
+    .workspace-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      justify-content: flex-end;
+      padding: 0.65rem 2rem 0;
+      pointer-events: none;
+    }
+
+    .bell-trigger {
+      pointer-events: auto;
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.35rem;
+      height: 2.35rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--ink-secondary);
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgb(0 0 0 / 0.06);
+      transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+
+    .bell-trigger:hover {
+      background: var(--bg-subtle);
+      border-color: var(--brand-border);
+      color: var(--brand-ink);
+    }
+
+    .bell-btn {
+      position: relative;
+    }
+
+    .bell-badge {
+      position: absolute;
+      top: -0.25rem;
+      right: -0.25rem;
+      min-width: 1.15rem;
+      height: 1.15rem;
+      padding: 0 0.28rem;
+      border-radius: 999px;
+      background: var(--status-danger-solid);
+      color: #ffffff;
+      font-size: 0.68rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      border: 2px solid var(--bg-surface);
+    }
+
     @media (max-width: 1024px) {
+      .workspace-topbar {
+        display: none;
+      }
       .layout {
         grid-template-columns: 1fr;
         grid-template-rows: auto minmax(0, 1fr);
@@ -522,6 +629,7 @@ export class Shell {
   readonly auth = inject(AuthService);
   readonly theme = inject(ThemeService);
   readonly i18n = inject(I18nService);
+  readonly notifCenter = inject(NotificationCenterService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 

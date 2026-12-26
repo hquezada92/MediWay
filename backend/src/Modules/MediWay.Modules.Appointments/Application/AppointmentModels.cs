@@ -12,6 +12,7 @@ public sealed record AppointmentResponse(
     int DurationMinutes,
     string Status,
     string? Reason,
+    string? Notes,
     string? CancelReason,
     DateTimeOffset? PreviousScheduledAt,
     Guid? PreviousAppointmentId,
@@ -43,6 +44,10 @@ public sealed record RescheduleAppointmentRequest(DateTimeOffset NewScheduledAt,
 
 public sealed record CancelAppointmentRequest(string? Reason);
 
+public sealed record UpdateAppointmentNotesRequest(string? Notes);
+
+public sealed record UpdateAppointmentTestRequest(string TestName, string? Notes, bool IsCompleted);
+
 public sealed record PrescriptionItemRequest(string Medication, string? Dosage, string? Frequency, string? Duration);
 
 public sealed record AddPrescriptionRequest(
@@ -62,7 +67,7 @@ internal static class AppointmentMappings
 
     public static AppointmentResponse ToResponse(this Appointment a) => new(
         a.Id, a.PatientId, a.DoctorId, a.ScheduledAt, a.DurationMinutes,
-        a.Status.ToString(), a.Reason, a.CancelReason, a.PreviousScheduledAt, a.PreviousAppointmentId,
+        a.Status.ToString(), a.Reason, a.Notes, a.CancelReason, a.PreviousScheduledAt, a.PreviousAppointmentId,
         a.Tests.Select(t => t.ToResponse()).ToList(), a.CreatedAt);
 
     public static PrescriptionItemResponse ToResponse(this PrescriptionItem i) =>

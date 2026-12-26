@@ -1,9 +1,10 @@
+using System.Globalization;
 using MediWay.Infrastructure.Identity;
 using MediWay.Infrastructure.Persistence;
-using MediWay.Modules.Notifications.Domain;
-using MediWay.Modules.Patients.Domain;
 using MediWay.Modules.Appointments.Domain;
 using MediWay.Modules.Billing.Domain;
+using MediWay.Modules.Notifications.Domain;
+using MediWay.Modules.Patients.Domain;
 using MediWay.SharedKernel.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -11,9 +12,9 @@ using Microsoft.Extensions.Logging;
 namespace MediWay.Modules.Notifications.Application;
 
 /// <summary>
-/// Real <see cref="IDomainEventPublisher"/>: turns appointment/prescription lifecycle events into
-/// Pending <see cref="Notification"/> outbox rows (rendered from active templates, deduped).
-/// The background worker delivers them. Replaces the Phase-4 logging publisher.
+/// Real <see cref="IDomainEventPublisher"/>: turns appointment/prescription/payment lifecycle events into
+/// Pending <see cref="Notification"/> outbox rows (rendered from active templates, deduped, enriched with
+/// patient, appointment, and payment references). The background worker delivers them.
 /// </summary>
 public sealed class NotificationEventDispatcher : IDomainEventPublisher
 {
@@ -35,42 +36,121 @@ public sealed class NotificationEventDispatcher : IDomainEventPublisher
         {
             case AppointmentScheduled e:
                 await EnqueueAsync(NotificationKind.AppointmentScheduled, e.TenantId, e.AppointmentId, e.PatientId,
-                    $"sched:{e.AppointmentId}", e.ScheduledAt, cancellationToken);
+                    paymentId: null, $"sched:{e.AppointmentId}", e.ScheduledAt, reason: null, cancellationToken);
                 break;
+
             case AppointmentRescheduled e:
                 await EnqueueAsync(NotificationKind.AppointmentScheduled, e.TenantId, e.AppointmentId, e.PatientId,
-                    $"resched:{e.AppointmentId}:{e.NewScheduledAt:O}", e.NewScheduledAt, cancellationToken);
+                    paymentId: null, $"resched:{e.AppointmentId}:{e.NewScheduledAt:O}", e.NewScheduledAt,
+                    reason: $"Rescheduled from {e.PreviousScheduledAt:yyyy-MM-dd HH:mm}.", cancellationToken);
                 break;
+
             case AppointmentCanceled e:
                 await EnqueueAsync(NotificationKind.AppointmentCanceled, e.TenantId, e.AppointmentId, e.PatientId,
-                    $"cancel:{e.AppointmentId}", e.ScheduledAt, cancellationToken);
+                    paymentId: null, $"cancel:{e.AppointmentId}", e.ScheduledAt, reason: e.CancelReason, cancellationToken);
                 break;
+
             case AppointmentCompleted e:
                 await EnqueueAsync(NotificationKind.AppointmentCompleted, e.TenantId, e.AppointmentId, e.PatientId,
-                    $"complete:{e.AppointmentId}", e.ScheduledAt, cancellationToken);
+                    paymentId: null, $"complete:{e.AppointmentId}", e.ScheduledAt, reason: null, cancellationToken);
                 break;
+
             case PrescriptionCreated e:
+            {
+                var rxInfo = await _db.Set<Prescription>().IgnoreQueryFilters().AsNoTracking()
+                    .Where(p => p.Id == e.PrescriptionId)
+                    .Select(p => new { p.Title })
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                var apptWhen = await _db.Set<Appointment>().IgnoreQueryFilters().AsNoTracking()
+                    .Where(a => a.Id == e.AppointmentId)
+                    .Select(a => (DateTimeOffset?)a.ScheduledAt)
+                    .FirstOrDefaultAsync(cancellationToken);
+
                 await EnqueueAsync(NotificationKind.Prescription, e.TenantId, e.AppointmentId, e.PatientId,
-                    $"rx:{e.PrescriptionId}", null, cancellationToken);
+                    paymentId: null, $"rx:{e.PrescriptionId}", apptWhen, reason: rxInfo?.Title, cancellationToken);
                 break;
+            }
+
             case PaymentLinkSent e:
-                await EnqueueAsync(NotificationKind.Payment, e.TenantId, null, e.PatientId,
-                    $"paylink:{e.PaymentId}", null, cancellationToken);
+                await EnqueuePaymentAsync(e.TenantId, e.PaymentId, e.PatientId, e.AmountCents, e.Currency,
+                    $"paylink:{e.PaymentId}", "Payment link sent", extraDetail: null, cancellationToken);
                 break;
+
             case PaymentPaid e:
-                await EnqueueAsync(NotificationKind.Payment, e.TenantId, null, e.PatientId,
-                    $"paypaid:{e.PaymentId}", null, cancellationToken);
+                await EnqueuePaymentAsync(e.TenantId, e.PaymentId, e.PatientId, e.AmountCents, e.Currency,
+                    $"paypaid:{e.PaymentId}", "Payment received", extraDetail: null, cancellationToken);
                 break;
+
             case PaymentFailed e:
-                await EnqueueAsync(NotificationKind.Payment, e.TenantId, null, e.PatientId,
-                    $"payfailed:{e.PaymentId}", null, cancellationToken);
+                await EnqueuePaymentAsync(e.TenantId, e.PaymentId, e.PatientId, e.AmountCents, e.Currency,
+                    $"payfailed:{e.PaymentId}", "Payment failed", extraDetail: e.Reason, cancellationToken);
                 break;
         }
     }
 
+    private async Task EnqueuePaymentAsync(
+        Guid tenantId,
+        Guid paymentId,
+        Guid patientId,
+        long amountCents,
+        string currency,
+        string dedupeKey,
+        string summaryPrefix,
+        string? extraDetail,
+        CancellationToken cancellationToken)
+    {
+        var payment = await _db.Set<Payment>().IgnoreQueryFilters().AsNoTracking()
+            .Where(p => p.Id == paymentId)
+            .Select(p => new { p.AppointmentId, p.Reference, p.Description })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        DateTimeOffset? apptWhen = null;
+        if (payment?.AppointmentId is { } apptId)
+        {
+            apptWhen = await _db.Set<Appointment>().IgnoreQueryFilters().AsNoTracking()
+                .Where(a => a.Id == apptId)
+                .Select(a => (DateTimeOffset?)a.ScheduledAt)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        var formattedAmount = (amountCents / 100m).ToString("0.00", CultureInfo.InvariantCulture);
+        var parts = new List<string> { $"{summaryPrefix}: ${formattedAmount} {currency}" };
+        if (!string.IsNullOrWhiteSpace(payment?.Reference))
+        {
+            parts.Add($"Ref {payment.Reference}");
+        }
+        if (!string.IsNullOrWhiteSpace(payment?.Description))
+        {
+            parts.Add(payment.Description);
+        }
+        if (!string.IsNullOrWhiteSpace(extraDetail))
+        {
+            parts.Add(extraDetail);
+        }
+
+        await EnqueueAsync(
+            NotificationKind.Payment,
+            tenantId,
+            payment?.AppointmentId,
+            patientId,
+            paymentId,
+            dedupeKey,
+            apptWhen,
+            string.Join(" — ", parts),
+            cancellationToken);
+    }
+
     private async Task EnqueueAsync(
-        NotificationKind kind, Guid tenantId, Guid? appointmentId, Guid? patientId,
-        string dedupeKey, DateTimeOffset? when, CancellationToken cancellationToken)
+        NotificationKind kind,
+        Guid tenantId,
+        Guid? appointmentId,
+        Guid? patientId,
+        Guid? paymentId,
+        string dedupeKey,
+        DateTimeOffset? when,
+        string? reason,
+        CancellationToken cancellationToken)
     {
         // Idempotency: skip if this exact notification already exists.
         var exists = await _db.Set<Notification>().IgnoreQueryFilters()
@@ -95,27 +175,32 @@ public sealed class NotificationEventDispatcher : IDomainEventPublisher
         var tenantName = await _db.Set<MediWay.Modules.Tenancy.Domain.Tenant>().IgnoreQueryFilters()
             .Where(t => t.Id == tenantId).Select(t => t.Name).FirstOrDefaultAsync(cancellationToken) ?? "MediWay";
 
-        string doctorName = "";
+        var doctorName = "";
+        string? apptReason = null;
         if (appointmentId is not null)
         {
-            var doctorId = await _db.Set<Appointment>().IgnoreQueryFilters()
+            var apptInfo = await _db.Set<Appointment>().IgnoreQueryFilters()
                 .Where(a => a.Id == appointmentId)
-                .Select(a => (Guid?)a.DoctorId)
+                .Select(a => new { a.DoctorId, a.Reason })
                 .FirstOrDefaultAsync(cancellationToken);
 
-            if (doctorId is not null)
+            if (apptInfo is not null)
             {
+                apptReason = apptInfo.Reason;
                 doctorName = await _db.Set<ApplicationUser>().IgnoreQueryFilters()
-                    .Where(u => u.Id == doctorId)
+                    .Where(u => u.Id == apptInfo.DoctorId)
                     .Select(u => u.DisplayName ?? u.UserName ?? "")
                     .FirstOrDefaultAsync(cancellationToken) ?? "";
             }
         }
 
+        var effectiveReason = !string.IsNullOrWhiteSpace(reason) ? reason : apptReason;
+        var patientFullName = patient is null ? "" : $"{patient.FirstName} {patient.LastName}".Trim();
+
         var subject = TemplateRenderer.Render(template.SubjectTemplate, tenantName,
-            patient is null ? "" : $"{patient.FirstName} {patient.LastName}", doctorName, when, null);
+            patientFullName, doctorName, when, effectiveReason);
         var body = TemplateRenderer.Render(template.BodyTemplate, tenantName,
-            patient is null ? "" : $"{patient.FirstName} {patient.LastName}", doctorName, when, null);
+            patientFullName, doctorName, when, effectiveReason);
 
         _db.Set<Notification>().Add(new Notification
         {
@@ -124,6 +209,7 @@ public sealed class NotificationEventDispatcher : IDomainEventPublisher
             Kind = kind,
             AppointmentId = appointmentId,
             PatientId = patientId,
+            PaymentId = paymentId,
             RecipientEmail = patient?.Email,
             Title = subject,
             Body = body,

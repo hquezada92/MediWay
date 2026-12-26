@@ -20,6 +20,8 @@ public sealed record DocumentResponse(
     string ContentType,
     long SizeBytes,
     string Sha256Hash,
+    Guid? AppointmentId,
+    Guid? AppointmentTestId,
     DateTimeOffset CreatedAt);
 
 /// <summary>Decrypted document payload returned to authorized callers.</summary>
@@ -45,5 +47,5 @@ internal static class PatientFileMappings
     }
 
     public static DocumentResponse ToResponse(this Document d) =>
-        new(d.Id, d.PatientFileId, d.FileName, d.ContentType, d.SizeBytes, d.Sha256Hash, d.CreatedAt);
+        new(d.Id, d.PatientFileId, d.FileName, d.ContentType, d.SizeBytes, d.Sha256Hash, d.AppointmentId, d.AppointmentTestId, d.CreatedAt);
 }

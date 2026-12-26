@@ -57,6 +57,7 @@ export const routes: Routes = [
         path: 'appointments/:id',
         title: 'Appointment details — MediWay',
         canActivate: [roleGuard('Doctor', 'Assistant')],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./features/appointments/appointment-detail').then((m) => m.AppointmentDetail),
       },
       {
@@ -82,6 +83,12 @@ export const routes: Routes = [
         title: 'Billing — MediWay',
         canActivate: [roleGuard('Doctor', 'Assistant')],
         loadComponent: () => import('./features/billing/billing').then((m) => m.Billing),
+      },
+      {
+        path: 'clinic-tests',
+        title: 'Test catalog — MediWay',
+        canActivate: [roleGuard('TenantAdmin', 'Doctor')],
+        loadComponent: () => import('./features/tests/clinic-tests').then((m) => m.ClinicTests),
       },
       // Notifications: Doctor/Assistant see delivery log; AppAdmin edits templates; TenantAdmin views templates.
       {

@@ -29,9 +29,11 @@ public class SecurityReviewTests : IClassFixture<MediWayFactory>
         "documents",
         "appointments",
         "appointment_tests",
+        "clinic_tests",
         "prescriptions",
         "prescription_items",
         "notifications",
+        "notification_reads",
         "payments",
         "audit_logs",
     ];

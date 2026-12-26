@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NotificationItem, NotificationTemplate, PagedResult } from '../../core/api/api.models';
@@ -8,12 +9,13 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { HasUnsavedChanges } from '../../shared/guards/unsaved-changes.guard';
 import { ClinicalDatePipe, NotificationKindPipe } from '../../shared/pipes/clinical-format.pipe';
 import { StatusLabelPipe, TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { NotificationCenterService } from '../../shared/ui/notification-center.service';
 import { ToastService } from '../../shared/ui/toast.service';
 
 @Component({
   selector: 'app-notifications',
   standalone: true,
-  imports: [FormsModule, ClinicalDatePipe, NotificationKindPipe, TranslatePipe, StatusLabelPipe],
+  imports: [CurrencyPipe, FormsModule, ClinicalDatePipe, NotificationKindPipe, TranslatePipe, StatusLabelPipe],
   host: {
     '(window:beforeunload)': 'onBeforeUnload($event)',
   },
@@ -32,6 +34,17 @@ import { ToastService } from '../../shared/ui/toast.service';
             }
           </p>
         </div>
+        @if (isClinical() && center.unreadCount() > 0) {
+          <div class="page-actions">
+            <button
+              type="button"
+              class="btn btn-sm"
+              [disabled]="center.markingAll()"
+              (click)="center.markAllRead()">
+              {{ 'notif.markAllRead' | t }}
+            </button>
+          </div>
+        }
       </div>
 
       @if (isClinical()) {
@@ -41,10 +54,35 @@ import { ToastService } from '../../shared/ui/toast.service';
 
         <section class="surface" aria-labelledby="notif-history-heading">
           <div class="section-head">
-            <h2 id="notif-history-heading">{{ 'notif.logHeading' | t }}</h2>
-            @if (result(); as r) {
-              <span class="muted small num">{{ 'notif.total' | t: { count: r.totalCount } }}</span>
-            }
+            <div class="row">
+              <h2 id="notif-history-heading">{{ 'notif.logHeading' | t }}</h2>
+              @if (result(); as r) {
+                <span class="muted small num">{{ 'notif.total' | t: { count: r.totalCount } }}</span>
+              }
+            </div>
+            <div class="seg-switch filter-switch" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                class="seg-opt"
+                [class.active]="!unreadOnly()"
+                [attr.aria-selected]="!unreadOnly()"
+                (click)="setUnreadOnly(false)">
+                {{ 'notif.filterAll' | t }}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="seg-opt"
+                [class.active]="unreadOnly()"
+                [attr.aria-selected]="unreadOnly()"
+                (click)="setUnreadOnly(true)">
+                {{ 'notif.filterUnread' | t }}
+                @if (center.unreadCount() > 0) {
+                  ({{ center.unreadCount() }})
+                }
+              </button>
+            </div>
           </div>
 
           @if (loading()) {
@@ -57,19 +95,56 @@ import { ToastService } from '../../shared/ui/toast.service';
                 <thead>
                   <tr>
                     <th>{{ 'common.when' | t }}</th>
+                    <th>{{ 'common.patient' | t }}</th>
                     <th>{{ 'notif.col.type' | t }}</th>
                     <th>{{ 'notif.col.message' | t }}</th>
                     <th>{{ 'common.status' | t }}</th>
+                    <th class="actions-cell"><span class="sr-only">{{ 'common.actions' | t }}</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   @for (n of result()!.items; track n.id) {
-                    <tr>
-                      <td class="num muted">{{ n.createdAt | clinicalDate }}</td>
+                    <tr class="notif-row" [class.row-unread]="!n.isRead" (click)="inspect(n)">
+                      <td class="num muted">
+                        <span class="when-cell">
+                          @if (!n.isRead) {
+                            <span class="unread-dot" aria-hidden="true"></span>
+                          }
+                          <span>{{ n.createdAt | clinicalDate }}</span>
+                        </span>
+                      </td>
+                      <td>
+                        <strong>{{ n.patientName || '—' }}</strong>
+                      </td>
                       <td>{{ n.kind | notificationKind }}</td>
-                      <td>{{ n.title }}</td>
+                      <td>
+                        <div class="summary-cell">
+                          @if (n.paymentAmountCents != null) {
+                            <span class="num">
+                              <strong>{{ n.paymentAmountCents / 100 | currency: (n.paymentCurrency || 'USD') }}</strong>
+                              @if (n.paymentReference) { · <span class="mono">{{ n.paymentReference }}</span> }
+                              @if (n.paymentStatus) { · {{ n.paymentStatus | statusLabel }} }
+                            </span>
+                          } @else if (n.appointmentScheduledAt) {
+                            <span class="num">{{ n.appointmentScheduledAt | clinicalDate }}</span>
+                            @if (n.appointmentReason) {
+                              <span class="muted"> · {{ n.appointmentReason }}</span>
+                            }
+                          } @else {
+                            <span>{{ n.title }}</span>
+                          }
+                        </div>
+                      </td>
                       <td>
                         <span class="badge" [class]="'badge-' + n.status.toLowerCase()">{{ n.status | statusLabel }}</span>
+                      </td>
+                      <td class="actions-cell">
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          (click)="$event.stopPropagation(); inspect(n)">
+                          {{ 'notif.inspect' | t }}
+                        </button>
                       </td>
                     </tr>
                   }
@@ -89,7 +164,7 @@ import { ToastService } from '../../shared/ui/toast.service';
             </div>
           } @else {
             <div class="empty-state">
-              <p>{{ 'notif.empty' | t }}</p>
+              <p>{{ (unreadOnly() ? 'notif.emptyUnread' : 'notif.empty') | t }}</p>
             </div>
           }
         </section>
@@ -178,9 +253,44 @@ import { ToastService } from '../../shared/ui/toast.service';
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
       padding: 0.9rem 1.25rem;
       background: var(--bg-toolbar);
       border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .filter-switch {
+      width: auto;
+    }
+
+    .notif-row {
+      cursor: pointer;
+    }
+
+    .row-unread td {
+      background: var(--brand-tint-soft);
+    }
+
+    .when-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .unread-dot {
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 999px;
+      background: var(--brand-primary);
+      flex-shrink: 0;
+    }
+
+    .summary-cell {
+      max-width: 24rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .template-select {
@@ -236,6 +346,7 @@ import { ToastService } from '../../shared/ui/toast.service';
 })
 export class Notifications implements OnInit, HasUnsavedChanges {
   readonly auth = inject(AuthService);
+  readonly center = inject(NotificationCenterService);
   private readonly notifications = inject(NotificationsService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -247,6 +358,7 @@ export class Notifications implements OnInit, HasUnsavedChanges {
   result = signal<PagedResult<NotificationItem> | null>(null);
   loading = signal(false);
   loadError = signal('');
+  unreadOnly = signal(false);
   templates = signal<NotificationTemplate[]>([]);
   editing = signal<NotificationTemplate | null>(null);
   savingTemplate = signal(false);
@@ -258,8 +370,21 @@ export class Notifications implements OnInit, HasUnsavedChanges {
   editBody = '';
   editActive = true;
   private templateDirty = false;
+  private initialized = false;
+
+  constructor() {
+    effect(() => {
+      const v = this.center.version();
+      untracked(() => {
+        if (this.initialized && this.isClinical() && v > 0) {
+          this.load(this.page);
+        }
+      });
+    });
+  }
 
   ngOnInit(): void {
+    this.initialized = true;
     this.page = Math.max(1, Number(this.route.snapshot.queryParamMap.get('page')) || 1);
     if (this.isClinical()) {
       this.load(this.page);
@@ -292,6 +417,17 @@ export class Notifications implements OnInit, HasUnsavedChanges {
     this.templateDirty = true;
   }
 
+  setUnreadOnly(next: boolean): void {
+    if (this.unreadOnly() === next) return;
+    this.unreadOnly.set(next);
+    this.page = 1;
+    this.load(1);
+  }
+
+  inspect(n: NotificationItem): void {
+    this.center.inspect(n);
+  }
+
   goto(page: number): void {
     this.page = page;
     void this.router.navigate([], {
@@ -305,7 +441,7 @@ export class Notifications implements OnInit, HasUnsavedChanges {
   load(page: number): void {
     this.loading.set(true);
     this.loadError.set('');
-    this.notifications.list({ page, pageSize: 15 }).subscribe({
+    this.notifications.list({ unreadOnly: this.unreadOnly(), page, pageSize: 15 }).subscribe({
       next: (r) => {
         this.result.set(r);
         this.loading.set(false);

@@ -36,6 +36,28 @@ export interface AppointmentTest {
   isCompleted: boolean;
 }
 
+export interface ClinicTest {
+  id: string;
+  name: string;
+  category?: string | null;
+  defaultNotes?: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface CreateClinicTestRequest {
+  name: string;
+  category?: string | null;
+  defaultNotes?: string | null;
+}
+
+export interface UpdateClinicTestRequest {
+  name: string;
+  category?: string | null;
+  defaultNotes?: string | null;
+  isActive: boolean;
+}
+
 export interface Appointment {
   id: string;
   patientId: string;
@@ -44,6 +66,7 @@ export interface Appointment {
   durationMinutes: number;
   status: string;
   reason?: string | null;
+  notes?: string | null;
   cancelReason?: string | null;
   previousScheduledAt?: string | null;
   previousAppointmentId?: string | null;
@@ -54,6 +77,12 @@ export interface Appointment {
 export interface AppointmentTestRequest {
   testName: string;
   notes?: string | null;
+}
+
+export interface UpdateAppointmentTestRequest {
+  testName: string;
+  notes?: string | null;
+  isCompleted: boolean;
 }
 
 export interface CreateAppointmentRequest {
@@ -98,20 +127,35 @@ export interface DocumentMeta {
   contentType: string;
   sizeBytes: number;
   sha256Hash: string;
+  appointmentId?: string | null;
+  appointmentTestId?: string | null;
   createdAt: string;
 }
 
 export interface HistoryTestPreview {
   id: string;
   testName: string;
+  notes?: string | null;
   isCompleted: boolean;
 }
 
 export interface HistoryDocumentPreview {
   id: string;
+  patientFileId: string;
   fileName: string;
   contentType: string;
   sizeBytes: number;
+  appointmentId?: string | null;
+  appointmentTestId?: string | null;
+  createdAt: string;
+}
+
+export interface HistoryPatientFileItem {
+  id: string;
+  title: string;
+  description?: string | null;
+  createdAt: string;
+  documents: HistoryDocumentPreview[];
 }
 
 export interface AppointmentHistoryItem {
@@ -120,6 +164,7 @@ export interface AppointmentHistoryItem {
   status: string;
   doctorId: string;
   reason?: string | null;
+  notes?: string | null;
   tests: HistoryTestPreview[];
   documents: HistoryDocumentPreview[];
 }
@@ -151,10 +196,26 @@ export interface NotificationItem {
   kind: string;
   appointmentId?: string | null;
   patientId?: string | null;
+  patientName?: string | null;
+  doctorName?: string | null;
+  recipientEmail?: string | null;
+  channel: string;
   title: string;
   body: string;
   status: string;
   sentAt?: string | null;
+  failedReason?: string | null;
+  appointmentScheduledAt?: string | null;
+  appointmentStatus?: string | null;
+  appointmentReason?: string | null;
+  paymentId?: string | null;
+  paymentReference?: string | null;
+  paymentAmountCents?: number | null;
+  paymentCurrency?: string | null;
+  paymentStatus?: string | null;
+  paymentDescription?: string | null;
+  isRead: boolean;
+  readAt?: string | null;
   createdAt: string;
 }
 

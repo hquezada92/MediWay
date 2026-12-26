@@ -35,11 +35,18 @@ export class FilesService {
     });
   }
 
-  uploadDocument(fileId: string, file: File, appointmentId?: string) {
+  listDocumentsByAppointment(appointmentId: string, page = 1, pageSize = 50) {
+    return this.http.get<PagedResult<DocumentMeta>>(`${this.docsBase}/by-appointment/${appointmentId}`, {
+      params: new HttpParams().set('page', String(page)).set('pageSize', String(pageSize)),
+    });
+  }
+
+  uploadDocument(fileId: string, file: File, appointmentId?: string, appointmentTestId?: string) {
     const form = new FormData();
     form.append('file', file, file.name);
     let params = new HttpParams();
     if (appointmentId) params = params.set('appointmentId', appointmentId);
+    if (appointmentTestId) params = params.set('appointmentTestId', appointmentTestId);
     return this.http.post<DocumentMeta>(`${this.filesBase}/${fileId}/documents`, form, { params });
   }
 

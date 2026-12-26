@@ -58,6 +58,33 @@ public static class AppointmentEndpoints
         .WithName("CompleteAppointment")
         .WithSummary("Mark a scheduled appointment completed");
 
+        group.MapPut("/{id:guid}/notes", async (Guid id, UpdateAppointmentNotesRequest request, ISender sender, CancellationToken ct) =>
+            (await sender.SendAsync(new UpdateAppointmentNotesCommand(id, request), ct)).ToHttp())
+        .RequireAuthorization(MediWayPolicies.DoctorOnly)
+        .WithName("UpdateAppointmentNotes")
+        .WithSummary("Create or update clinical visit notes for an appointment (Doctor only)");
+
+        group.MapPost("/{id:guid}/tests", async (Guid id, AppointmentTestRequest request, ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.SendAsync(new AddAppointmentTestCommand(id, request), ct);
+            return result.IsSuccess
+                ? Results.Created($"/api/v1/appointments/{id}/tests/{result.Value!.Id}", result.Value)
+                : result.ToHttp();
+        })
+        .WithName("AddAppointmentTest")
+        .WithSummary("Add a required test to an appointment");
+
+        group.MapPut("/{id:guid}/tests/{testId:guid}", async (Guid id, Guid testId, UpdateAppointmentTestRequest request, ISender sender, CancellationToken ct) =>
+            (await sender.SendAsync(new UpdateAppointmentTestCommand(id, testId, request), ct)).ToHttp())
+        .WithName("UpdateAppointmentTest")
+        .WithSummary("Update a required test (name, notes, or completion status)");
+
+        group.MapDelete("/{id:guid}/tests/{testId:guid}", async (Guid id, Guid testId, ISender sender, CancellationToken ct) =>
+            (await sender.SendAsync(new DeleteAppointmentTestCommand(id, testId), ct)).ToHttp())
+        .RequireAuthorization(MediWayPolicies.DoctorOnly)
+        .WithName("DeleteAppointmentTest")
+        .WithSummary("Remove a required test from an appointment (Doctor only)");
+
         group.MapPost("/{id:guid}/prescriptions", async (Guid id, AddPrescriptionRequest request, ISender sender, CancellationToken ct) =>
         {
             var result = await sender.SendAsync(new AddPrescriptionCommand(id, request), ct);

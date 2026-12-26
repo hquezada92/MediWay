@@ -4,14 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subscription, forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { Appointment, AuditLogItem, NotificationItem, Patient, Payment, Tenant } from '../../core/api/api.models';
+import { Appointment, AuditLogItem, Patient, Payment, Tenant } from '../../core/api/api.models';
 import { AppointmentsService } from '../../core/api/appointments.service';
 import { AdminService, BillingService } from '../../core/api/billing.service';
-import { NotificationsService } from '../../core/api/history.service';
 import { PatientsService } from '../../core/api/patients.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
-import { ClinicalDatePipe, NotificationKindPipe } from '../../shared/pipes/clinical-format.pipe';
+import { ClinicalDatePipe } from '../../shared/pipes/clinical-format.pipe';
 import { StatusLabelPipe, TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { AppointmentCalendar } from '../../shared/ui/appointment-calendar';
 
@@ -30,7 +29,6 @@ function windowStartIso(window: AuditWindow): string {
     FormsModule,
     RouterLink,
     ClinicalDatePipe,
-    NotificationKindPipe,
     TranslatePipe,
     StatusLabelPipe,
     AppointmentCalendar,
@@ -81,80 +79,51 @@ function windowStartIso(window: AuditWindow): string {
 
         <app-appointment-calendar />
 
-        <div class="home-grid">
-          <section class="surface" aria-labelledby="upcoming-heading">
-            <div class="section-head">
-              <h2 id="upcoming-heading">{{ 'home.upcoming' | t }}</h2>
-              <a class="btn btn-sm btn-ghost" routerLink="/appointments">{{ 'common.seeAll' | t }}</a>
-            </div>
+        <section class="surface" aria-labelledby="upcoming-heading">
+          <div class="section-head">
+            <h2 id="upcoming-heading">{{ 'home.upcoming' | t }}</h2>
+            <a class="btn btn-sm btn-ghost" routerLink="/appointments">{{ 'common.seeAll' | t }}</a>
+          </div>
 
-            @if (upcomingAppointments().length) {
-              <div class="table-wrap">
-                <table class="data-table">
-                  <thead>
+          @if (upcomingAppointments().length) {
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>{{ 'common.when' | t }}</th>
+                    <th>{{ 'common.patient' | t }}</th>
+                    <th>{{ 'common.status' | t }}</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (a of upcomingAppointments(); track a.id) {
                     <tr>
-                      <th>{{ 'common.when' | t }}</th>
-                      <th>{{ 'common.patient' | t }}</th>
-                      <th>{{ 'common.status' | t }}</th>
-                      <th></th>
+                      <td class="num">
+                        <a [routerLink]="['/appointments', a.id]">{{ a.scheduledAt | clinicalDate }}</a>
+                        @if (a.reason) {
+                          <div class="muted small truncate reason-cell">{{ a.reason }}</div>
+                        }
+                      </td>
+                      <td>{{ patientName(a.patientId) }}</td>
+                      <td>
+                        <span class="badge" [class]="'badge-' + a.status.toLowerCase()">{{ a.status | statusLabel }}</span>
+                      </td>
+                      <td class="actions-cell">
+                        <a class="btn btn-sm" [routerLink]="['/appointments', a.id]">{{ 'common.open' | t }}</a>
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    @for (a of upcomingAppointments(); track a.id) {
-                      <tr>
-                        <td class="num">
-                          <a [routerLink]="['/appointments', a.id]">{{ a.scheduledAt | clinicalDate }}</a>
-                          @if (a.reason) {
-                            <div class="muted small truncate reason-cell">{{ a.reason }}</div>
-                          }
-                        </td>
-                        <td>{{ patientName(a.patientId) }}</td>
-                        <td>
-                          <span class="badge" [class]="'badge-' + a.status.toLowerCase()">{{ a.status | statusLabel }}</span>
-                        </td>
-                        <td class="actions-cell">
-                          <a class="btn btn-sm" [routerLink]="['/appointments', a.id]">{{ 'common.open' | t }}</a>
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <div class="empty-state">
-                <p>{{ 'home.noUpcoming' | t }}</p>
-                <a class="btn btn-sm btn-primary" routerLink="/appointments/new">{{ 'home.scheduleAppointment' | t }}</a>
-              </div>
-            }
-          </section>
-
-          <section class="surface" aria-labelledby="activity-heading">
-            <div class="section-head">
-              <h2 id="activity-heading">{{ 'home.recentNotifications' | t }}</h2>
-              <a class="btn btn-sm btn-ghost" routerLink="/notifications">{{ 'common.seeAll' | t }}</a>
+                  }
+                </tbody>
+              </table>
             </div>
-
-            @if (recentNotifications().length) {
-              <ul class="activity-list">
-                @for (n of recentNotifications(); track n.id) {
-                  <li class="activity-item">
-                    <div class="activity-top">
-                      <span class="activity-title">{{ n.title }}</span>
-                      <span class="badge" [class]="'badge-' + n.status.toLowerCase()">{{ n.status | statusLabel }}</span>
-                    </div>
-                    <div class="muted small num">
-                      {{ n.kind | notificationKind }} · {{ n.createdAt | clinicalDate }}
-                    </div>
-                  </li>
-                }
-              </ul>
-            } @else {
-              <div class="empty-state">
-                <p>{{ 'home.noNotifications' | t }}</p>
-              </div>
-            }
-          </section>
-        </div>
+          } @else {
+            <div class="empty-state">
+              <p>{{ 'home.noUpcoming' | t }}</p>
+              <a class="btn btn-sm btn-primary" routerLink="/appointments/new">{{ 'home.scheduleAppointment' | t }}</a>
+            </div>
+          }
+        </section>
       } @else {
         <section class="metrics" [attr.aria-label]="(isTenantAdmin() ? 'brand.subtitle.tenantAdmin' : 'brand.subtitle.platform') | t">
           @if (isAppAdmin()) {
@@ -300,13 +269,6 @@ function windowStartIso(window: AuditWindow): string {
       text-decoration: underline;
     }
 
-    .home-grid {
-      display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 1rem;
-      align-items: start;
-    }
-
     .section-head {
       display: flex;
       align-items: center;
@@ -334,43 +296,11 @@ function windowStartIso(window: AuditWindow): string {
     }
 
     .reason-cell {
-      max-width: 16rem;
-    }
-
-    .activity-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-
-    .activity-item {
-      padding: 0.85rem 1.25rem;
-      border-bottom: 1px solid var(--border-subtle);
-      display: grid;
-      gap: 0.25rem;
-    }
-
-    .activity-item:last-child {
-      border-bottom: 0;
-    }
-
-    .activity-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.6rem;
-    }
-
-    .activity-title {
-      font-size: 0.875rem;
-      font-weight: 500;
-      color: var(--ink-primary);
-      min-width: 0;
+      max-width: 24rem;
     }
 
     @media (max-width: 960px) {
-      .metrics,
-      .home-grid {
+      .metrics {
         grid-template-columns: 1fr;
       }
     }
@@ -382,7 +312,6 @@ export class Home implements OnInit {
   private readonly patientsSvc = inject(PatientsService);
   private readonly appointmentsSvc = inject(AppointmentsService);
   private readonly billingSvc = inject(BillingService);
-  private readonly notificationsSvc = inject(NotificationsService);
   private readonly adminSvc = inject(AdminService);
 
   readonly todayLabel = computed(() => {
@@ -406,7 +335,6 @@ export class Home implements OnInit {
   readonly upcomingAppointments = signal<Appointment[]>([]);
   readonly scheduledCount = signal(0);
   readonly pendingTotalCents = signal(0);
-  readonly recentNotifications = signal<NotificationItem[]>([]);
   readonly tenants = signal<Tenant[]>([]);
   readonly tenantCount = signal(0);
   readonly userCount = signal(0);
@@ -455,8 +383,7 @@ export class Home implements OnInit {
         patients: this.patientsSvc.list({ pageSize: 100 }).pipe(catchError(() => of(null))),
         appointments: this.appointmentsSvc.list({ page: 1, pageSize: 20 }).pipe(catchError(() => of(null))),
         payments: this.billingSvc.list({ page: 1, pageSize: 50 }).pipe(catchError(() => of(null))),
-        notifications: this.notificationsSvc.list({ page: 1, pageSize: 6 }).pipe(catchError(() => of(null))),
-      }).subscribe(({ patients, appointments, payments, notifications }) => {
+      }).subscribe(({ patients, appointments, payments }) => {
         if (patients) {
           this.patientCount.set(patients.totalCount);
           this.patientMap = new Map(patients.items.map((p: Patient) => [p.id, `${p.lastName}, ${p.firstName}`]));
@@ -471,9 +398,6 @@ export class Home implements OnInit {
             .filter((p: Payment) => p.status === 'Pending')
             .reduce((sum: number, p: Payment) => sum + p.amountCents, 0);
           this.pendingTotalCents.set(pending);
-        }
-        if (notifications) {
-          this.recentNotifications.set(notifications.items);
         }
         this.loading.set(false);
       });
